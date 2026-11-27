@@ -52,6 +52,12 @@ Sin JSON-LD `aggregateRating` en las fichas (guía de Google: ni reseñas falsas
 de otra web). La indexación de fichas aún usa el recuento bruto (`rating_count_bruto`).
 
 ## Flujo de propietario
+- **Locales nuevos creados por propietarios quedan `fuente='b2b_pendiente'`** (desde el
+  27/11/2026, tras el spam de escorts del 25/11): no se publican en ficha, bio, subdominio,
+  sitemap, listados, app ni buscador. Aviso a joseluisnebot@mifsut.com. **Aprobar** (con OK
+  de JL): `UPDATE locales SET fuente='b2b' WHERE id='b2b_…'`. Spam: `fuente='spam'`.
+  El alta se rechaza si el nombre o los datos son de contenido para adultos (`ADULTO` en
+  `functions/api/local/auth.js`).
 - Modelo gratuito: `isPlanActive()` devuelve `true` en `functions/api/local/{fotos,menu,eventos,stats}.js`.
 - Claim de ficha existente auto-otorgado (`/api/solicitud`, `tipo_solicitud=claim`); local
   nuevo lo aprueba el admin (`/api/admin/solicitud`).

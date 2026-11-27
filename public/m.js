@@ -4,6 +4,9 @@
 //   y clic_local: clic desde una ruta o ciudad hacia la ficha de un bar.
 (function () {
   if (navigator.webdriver) return;
+  // El panel de propietarios (/local/…) tiene formularios con email que no son altas
+  // de la newsletter: contarlos daba falsos "form_enviado sin alta_ok".
+  var esPanel = location.pathname.indexOf("/local/") === 0;
   var enviar = function (e, extra) {
     var datos = JSON.stringify({ e: e, p: location.pathname, x: extra || "" });
     try {
@@ -32,7 +35,7 @@
   }, { threshold: 0.5 }) : null;
   var buscar = function () {
     document.querySelectorAll("form").forEach(function (f) {
-      if (f.__m || !f.querySelector('input[type="email"]')) return;
+      if (esPanel || f.__m || !f.querySelector('input[type="email"]')) return;
       f.__m = 1;
       if (io) io.observe(f);
       f.addEventListener("submit", function () { enviar("form_enviado"); });
