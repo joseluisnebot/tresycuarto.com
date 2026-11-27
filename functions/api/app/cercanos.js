@@ -22,6 +22,7 @@ export async function onRequestGet({ request, env }) {
      WHERE lat BETWEEN ? AND ?
        AND lon BETWEEN ? AND ?
        AND lat IS NOT NULL
+       AND (fuente IS NULL OR fuente NOT IN ('spam','b2b_pendiente'))
      ORDER BY distancia ASC
      LIMIT 30`
   ).bind(lat, lon, lat - dLat, lat + dLat, lon - dLon, lon + dLon).all();

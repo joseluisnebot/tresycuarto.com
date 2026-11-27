@@ -16,6 +16,7 @@ export async function onRequestGet({ request, env }) {
   if (url.searchParams.get("terraza") === "1") filters.push("(terraza=1 OR outdoor_seating=1)");
   if (url.searchParams.get("grupos")  === "1") filters.push("good_for_groups=1");
   if (url.searchParams.get("perros")  === "1") filters.push("allows_dogs=1");
+  filters.push("(fuente IS NULL OR fuente NOT IN ('spam','b2b_pendiente'))");   // spam y locales de propietarios pendientes de aprobar
   const where = filters.length ? `AND ${filters.join(" AND ")}` : "";
 
   const [{ results: locales }, { results: countRes }] = await Promise.all([

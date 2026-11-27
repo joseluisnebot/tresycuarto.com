@@ -67,6 +67,13 @@ async function sendVerificationEmail(env, email, verifyToken, nombre) {
 
 // Aviso al admin cuando un propietario COMPLETA el alta. Sin esto no había forma de
 // enterarse: solo se avisaba del claim, no del registro, que es el paso que importa.
+// Contenido para adultos: el 25/11/2026 se coló así un servicio de escorts. Se rechaza
+// el alta; aunque pase, el local queda pendiente de aprobación (fuente='b2b_pendiente').
+const ADULTO = /\b(e?scorts?|putas?|prostitu\w*|sexo|sexual\w*|er[oó]tic\w*|masajes? (con final|er[oó]tic\w*|t[aá]ntric\w*)|onlyfans|contactos? (para )?adultos|acompa[nñ]antes?|chicas? (de compa[nñ][ií]a|vip)|damas? de compa[nñ][ií]a|top ?damas|swinger\w*|liberal(es)? club|webcam|camgirl|xxx|porno|pornogr\w*)\b/i;
+function pareceAdulto(...campos) {
+  return ADULTO.test(campos.filter(Boolean).join(" "));
+}
+
 async function notificarAltaAdmin(env, { email, nombre, ciudad, localId, slug }) {
   if (!env.BREVO_API_KEY) return;
   try {
@@ -75,17 +82,19 @@ async function notificarAltaAdmin(env, { email, nombre, ciudad, localId, slug })
       headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
         sender: { name: "tresycuarto", email: "hola@tresycuarto.com" },
-        to: [{ email: "JoseluisNebot@gmail.com", name: "Jose Luis" }],
-        subject: `🎉 Alta completada: ${esc(nombre)} (${esc(ciudad)})`,
+        // mifsut.com entra en la bandeja (la de gmail la archiva un filtro)
+        to: [{ email: "joseluisnebot@mifsut.com", name: "Jose Luis" }],
+        subject: `⏳ Local nuevo pendiente de aprobar: ${esc(nombre)} (${esc(ciudad)})`,
         htmlContent: `
           <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#1C1917">
-            <h2>🎉 Un propietario ha completado el registro</h2>
+            <h2>⏳ Local nuevo de un propietario, pendiente de aprobar</h2>
+            <p>No se publica (ni ficha, ni página, ni sitemap) hasta que lo apruebes: díselo a Claude en la sesión «tresycuarto».</p>
             <ul>
               <li><strong>Local:</strong> ${esc(nombre)} (${esc(ciudad)})</li>
               <li><strong>Email:</strong> ${esc(email)}</li>
               <li><strong>Local ID:</strong> ${esc(localId)}</li>
             </ul>
-            <p><a href="https://tresycuarto.com/${encodeURIComponent(slug)}">Ver su página →</a></p>
+            <p>Slug reservado: ${esc(slug)}</p>
             <p style="color:#A8A29E;font-size:0.8rem">La cuenta queda sin verificar hasta que confirme su email.</p>
           </div>`,
       }),
@@ -257,6 +266,9 @@ export async function onRequestPost(context) {
   if (action === "register_new") {
     const { nombre, tipo, ciudad, direccion, telefono, web, instagram } = body;
     if (!nombre || !ciudad) return Response.json({ error: "Nombre y ciudad son obligatorios" }, { status: 400 });
+    if (pareceAdulto(nombre, direccion, web, instagram)) {
+      return Response.json({ error: "No podemos dar de alta este local en tresycuarto." }, { status: 400 });
+    }
 
     // Verificar email único
     const { results: emailExists } = await env.DB.prepare("SELECT id FROM usuarios WHERE email = ?").bind(email).all();
@@ -275,7 +287,7 @@ export async function onRequestPost(context) {
 
     // Insertar el local nuevo en la tabla locales
     await env.DB.prepare(
-      "INSERT INTO locales (id, nombre, tipo, ciudad, direccion, telefono, web, instagram, fuente, claimed, slug, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'b2b', 1, ?, datetime('now'))"
+      "INSERT INTO locales (id, nombre, tipo, ciudad, direccion, telefono, web, instagram, fuente, claimed, slug, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'b2b_pendiente', 1, ?, datetime('now'))"
     ).bind(newLocalId, nombre, tipo || "bar", ciudad, direccion || null, telefono || null, web || null, instagram || null, slug).run();
 
     // Crear usuario
@@ -365,6 +377,9 @@ export async function onRequestPost(context) {
     // Local nuevo (no existe en DB)
     const { nombre, tipo, ciudad, direccion, telefono, web, instagram } = body;
     if (!nombre || !ciudad) return Response.json({ error: "Nombre y ciudad son obligatorios" }, { status: 400 });
+    if (pareceAdulto(nombre, direccion, web, instagram)) {
+      return Response.json({ error: "No podemos dar de alta este local en tresycuarto." }, { status: 400 });
+    }
 
     const newLocalId = `b2b_${randomHex(8)}`;
     let slug = generateSlug(nombre, ciudad);
@@ -372,12 +387,16 @@ export async function onRequestPost(context) {
     if (slugExists.length) slug = `${slug}-${randomHex(3)}`;
 
     await env.DB.prepare(
-      "INSERT INTO locales (id, nombre, tipo, ciudad, direccion, telefono, web, instagram, fuente, claimed, slug, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'b2b', 1, ?, datetime('now'))"
+      "INSERT INTO locales (id, nombre, tipo, ciudad, direccion, telefono, web, instagram, fuente, claimed, slug, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'b2b_pendiente', 1, ?, datetime('now'))"
     ).bind(newLocalId, nombre, tipo || "bar", ciudad, direccion || null, telefono || null, web || null, instagram || null, slug).run();
 
     await env.DB.prepare(
       "INSERT INTO usuario_locales (usuario_id, local_id, slug, trial_inicio) VALUES (?, ?, ?, datetime('now'))"
     ).bind(userId, newLocalId, slug).run();
+
+    // Antes este alta no avisaba al admin (así añadió el spammer su segundo local)
+    const { results: yo } = await env.DB.prepare("SELECT email FROM usuarios WHERE id = ?").bind(userId).all();
+    await notificarAltaAdmin(env, { email: yo[0]?.email || "?", nombre, ciudad, localId: newLocalId, slug });
 
     return Response.json({ ok: true, local_id: newLocalId, slug });
   }

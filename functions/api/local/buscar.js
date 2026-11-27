@@ -8,7 +8,7 @@ export async function onRequestGet(context) {
   // Búsqueda por ID (para prellenar registro desde enlace de aprobación)
   if (id) {
     const { results } = await env.DB.prepare(
-      "SELECT id, nombre, tipo, ciudad, direccion, claimed FROM locales WHERE id = ? LIMIT 1"
+      "SELECT id, nombre, tipo, ciudad, direccion, claimed FROM locales WHERE id = ? AND (fuente IS NULL OR fuente NOT IN ('spam','b2b_pendiente')) LIMIT 1"
     ).bind(id).all();
     return Response.json({ results }, { headers: { "Access-Control-Allow-Origin": "*" } });
   }
@@ -19,11 +19,11 @@ export async function onRequestGet(context) {
   let stmt;
   if (ciudad) {
     stmt = env.DB.prepare(
-      "SELECT id, nombre, tipo, ciudad, direccion, claimed FROM locales WHERE nombre LIKE ? AND ciudad = ? ORDER BY nombre LIMIT 15"
+      "SELECT id, nombre, tipo, ciudad, direccion, claimed FROM locales WHERE nombre LIKE ? AND ciudad = ? AND (fuente IS NULL OR fuente NOT IN ('spam','b2b_pendiente')) ORDER BY nombre LIMIT 15"
     ).bind(like, ciudad);
   } else {
     stmt = env.DB.prepare(
-      "SELECT id, nombre, tipo, ciudad, direccion, claimed FROM locales WHERE nombre LIKE ? ORDER BY nombre LIMIT 15"
+      "SELECT id, nombre, tipo, ciudad, direccion, claimed FROM locales WHERE nombre LIKE ? AND (fuente IS NULL OR fuente NOT IN ('spam','b2b_pendiente')) ORDER BY nombre LIMIT 15"
     ).bind(like);
   }
 

@@ -11,7 +11,7 @@ export async function onRequestGet(context) {
   const auth = authRows[0];
 
   const { results } = await env.DB.prepare(
-    "SELECT nombre, tipo, ciudad, direccion, telefono, web, instagram, horario, terraza, musica, descripcion, foto_perfil FROM locales WHERE id = ?"
+    "SELECT nombre, tipo, ciudad, direccion, telefono, web, instagram, horario, terraza, musica, descripcion, foto_perfil FROM locales WHERE id = ? AND (fuente IS NULL OR fuente NOT IN ('spam','b2b_pendiente'))"
   ).bind(auth.local_id).all();
 
   if (!results.length) return Response.json({ error: "No encontrado" }, { status: 404 });

@@ -11,7 +11,7 @@ export async function onRequestGet(context) {
     return Response.json({ error: "Parámetro 'ciudad' requerido" }, { status: 400 });
   }
 
-  let sql = "SELECT id, nombre, tipo, ciudad, lat, lon, direccion, codigo_postal, telefono, web, instagram, horario, terraza, musica, fuente, creado_en, descripcion, foto_perfil, fotos, claimed, slug, menu_url, redes, CASE WHEN (google_place_id IS NOT NULL AND google_place_id <> '' AND rating_count <= 5000) THEN rating END AS rating, CASE WHEN (google_place_id IS NOT NULL AND google_place_id <> '' AND rating_count <= 5000) THEN rating_count END AS rating_count, google_place_id, photo_url, price_level, horario_google, descripcion_google, live_music, outdoor_seating, good_for_groups, allows_dogs, photo_source FROM locales WHERE ciudad = ? AND fuente != 'demo'";
+  let sql = "SELECT id, nombre, tipo, ciudad, lat, lon, direccion, codigo_postal, telefono, web, instagram, horario, terraza, musica, fuente, creado_en, descripcion, foto_perfil, fotos, claimed, slug, menu_url, redes, CASE WHEN (google_place_id IS NOT NULL AND google_place_id <> '' AND rating_count <= 5000) THEN rating END AS rating, CASE WHEN (google_place_id IS NOT NULL AND google_place_id <> '' AND rating_count <= 5000) THEN rating_count END AS rating_count, google_place_id, photo_url, price_level, horario_google, descripcion_google, live_music, outdoor_seating, good_for_groups, allows_dogs, photo_source FROM locales WHERE ciudad = ? AND fuente NOT IN ('demo','spam','b2b_pendiente')";
   const params = [ciudad];
 
   if (tipo) { sql += " AND tipo = ?"; params.push(tipo); }
@@ -24,7 +24,7 @@ export async function onRequestGet(context) {
 
   // fuente='demo' = ficha de ejemplo para enseñar el producto; no es un local real
   // y no debe aparecer en los listados públicos ni contar en el total.
-  const countSql = "SELECT COUNT(*) as total FROM locales WHERE ciudad = ? AND fuente != 'demo'" +
+  const countSql = "SELECT COUNT(*) as total FROM locales WHERE ciudad = ? AND fuente NOT IN ('demo','spam','b2b_pendiente')" +
     (tipo ? " AND tipo = ?" : "") +
     (terraza === "1" ? " AND terraza = 1" : "");
   const countParams = tipo ? [ciudad, tipo] : [ciudad];
