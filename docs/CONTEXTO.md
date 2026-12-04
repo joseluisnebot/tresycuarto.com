@@ -58,9 +58,28 @@ de otra web). La indexación de fichas aún usa el recuento bruto (`rating_count
   de JL): `UPDATE locales SET fuente='b2b' WHERE id='b2b_…'`. Spam: `fuente='spam'`.
   El alta se rechaza si el nombre o los datos son de contenido para adultos (`ADULTO` en
   `functions/api/local/auth.js`).
+- **Reclamar una ficha que ya existe tampoco se concede solo** (desde el 04/12/2026; antes
+  cualquiera podía quedarse con la de cualquier bar): `usuario_locales.plan='pendiente'`, no
+  puede editar nada (403 en perfil, fotos, carta, eventos, tema, checkout), sin bio ni
+  subdominio, y `locales.claimed` sigue a 0. Aviso «🔑 Reclamación de ficha pendiente» a
+  joseluisnebot@mifsut.com. **Aprobar** (con OK de JL, tras comprobar que es el dueño):
+  `UPDATE usuario_locales SET plan='trial' WHERE id=…` y `UPDATE locales SET claimed=1 WHERE id=…`.
+  Rechazar: `DELETE FROM usuario_locales WHERE id=…`. Pendientes:
+  `SELECT ul.id, u.email, l.nombre, l.ciudad FROM usuario_locales ul JOIN usuarios u ON u.id=ul.usuario_id JOIN locales l ON l.id=ul.local_id WHERE ul.plan='pendiente'`.
+- `/api/solicitud` (claim o local nuevo) ya no marca nada: solo manda el enlace de registro.
+- **`locales.slug` no se reescribe nunca** desde el panel ni al reclamar (es la URL indexada).
+- Turnstile en alta nueva, reclamación, añadir local y `/api/solicitud`.
 - Modelo gratuito: `isPlanActive()` devuelve `true` en `functions/api/local/{fotos,menu,eventos,stats}.js`.
-- Claim de ficha existente auto-otorgado (`/api/solicitud`, `tipo_solicitud=claim`); local
-  nuevo lo aprueba el admin (`/api/admin/solicitud`).
+
+## Seguridad (revisión del 04/12/2026)
+- Piezas comunes en `functions/_seguridad.js`: `jsonLd()` (escapa `<` en JSON-LD), `urlSegura()`
+  (solo enlaces http/https), `pareceAdulto()`, `emailValido()`, `listmonkTexto()` (las búsquedas
+  de Listmonk son SQL: doblar comillas), `exigirTurnstile()`, `exigirAdmin()`, `superaLimite()`,
+  `conCache()` y las cabeceras `CABECERAS` (iguales que `public/_headers`).
+- Límites de intentos en la tabla D1 `limites (clave, n, desde)`; si no existe, no limita.
+- La app Android: `/api/app/suscribir` devuelve `firma`; `/api/app/usuario` y
+  `/api/app/desuscribir` la exigen (la app aún no la guarda: hace falta una actualización OTA).
+- Sin autenticar no se quitan ciudades a un suscriptor (`/api/subscribe` ignora `replace`).
 - Editar exige email verificado (POST/PUT/DELETE → 403 si `verified=0`).
 - Página bio `/[slug]` (`functions/[slug].js`): plantillas Fresh, Bold y Elegante.
 
