@@ -33,6 +33,7 @@ type UserData = {
   plan_expires: string | null;
   slug: string;
   verified: boolean;
+  pendiente?: boolean;
   local: Local;
   locales: LocalOption[];
   theme: string | null;
@@ -578,6 +579,13 @@ export default function LocalDashboard() {
         </div>
       )}
 
+      {/* Banner reclamación pendiente de aprobar */}
+      {userData.pendiente && (
+        <div style={{ background: "#FEF3C7", borderBottom: "1px solid #FCD34D", padding: "0.75rem 1.5rem", textAlign: "center", fontSize: "0.85rem", color: "#92400E" }}>
+          ⏳ <strong>Estamos comprobando que eres el propietario.</strong> Podrás editar la ficha en cuanto lo aprobemos; te avisaremos por email.
+        </div>
+      )}
+
       {/* Banner verificación */}
       {!userData.verified && (
         <div style={{ background: "#FEF3C7", borderBottom: "1px solid #FCD34D", padding: "0.75rem 1.5rem", textAlign: "center", fontSize: "0.85rem", color: "#92400E", display: "flex", gap: "0.75rem", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
@@ -787,8 +795,11 @@ export default function LocalDashboard() {
               <input
                 style={inputStyle} placeholder="mi-local-madrid"
                 value={slugForm}
-                onChange={e => setSlugForm(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 60))}
+                readOnly
               />
+              <p style={{ fontSize: "0.72rem", color: "#A8A29E", marginTop: "0.3rem" }}>
+                Si necesitas cambiarla, escríbenos a hola@tresycuarto.com.
+              </p>
             </div>
 
             {error && <p style={{ color: "#EF4444", fontSize: "0.85rem" }}>{error}</p>}

@@ -1,3 +1,5 @@
+import { PENDIENTE, respuestaPendiente, pareceAdulto, urlSegura } from "../../_seguridad.js";
+
 async function getAuthUser(env, request) {
   const authHeader = request.headers.get("Authorization") || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
@@ -50,19 +52,40 @@ export async function onRequestGet(context) {
   ).bind(user.id).all();
 
   const local = results[0] || null;
-  return Response.json({ local, email: user.email, plan: user.plan, trial_inicio: user.trial_inicio, plan_expires: user.plan_expires || null, slug: user.slug, verified: user.verified === 1, locales: userLocales, theme: user.theme || null });
+  return Response.json({ local, email: user.email, plan: user.plan, trial_inicio: user.trial_inicio, plan_expires: user.plan_expires || null, slug: user.slug, verified: user.verified === 1, pendiente: user.plan === PENDIENTE, locales: userLocales, theme: user.theme || null });
 }
 
 export async function onRequestPut(context) {
   const { env, request } = context;
   const user = await getAuthUser(env, request);
   if (!user) return Response.json({ error: "No autorizado" }, { status: 401 });
+  if (user.plan === PENDIENTE) return respuestaPendiente();
   if (!user.verified) return Response.json({ error: "Confirma tu email (revisa tu bandeja) para poder editar tu ficha." }, { status: 403 });
 
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: "JSON inválido" }, { status: 400 }); }
 
   const ALLOWED = ["nombre", "descripcion", "telefono", "web", "instagram", "horario", "terraza", "redes", "direccion"];
+
+  // El filtro de adultos del alta no servía de nada si después se podía renombrar el
+  // local a lo que fuera desde aquí.
+  if (pareceAdulto(body.nombre, body.descripcion, body.web, body.instagram, body.redes, body.direccion)) {
+    return Response.json({ error: "Ese contenido no está permitido en tresycuarto." }, { status: 400 });
+  }
+  // Web solo http(s): "javascript:…" se pintaba tal cual como enlace en la ficha.
+  if ("web" in body && body.web) {
+    const web = urlSegura(body.web);
+    if (!web) return Response.json({ error: "La web debe empezar por http:// o https://" }, { status: 400 });
+    body.web = web;
+  }
+  for (const k of ALLOWED) {
+    if (k in body && body[k] != null && !["string", "number", "boolean"].includes(typeof body[k])) {
+      return Response.json({ error: "Formato inválido" }, { status: 400 });
+    }
+    if (typeof body[k] === "string" && body[k].length > 3000) {
+      return Response.json({ error: "Texto demasiado largo" }, { status: 400 });
+    }
+  }
   const updates = [];
   const values = [];
 
@@ -96,14 +119,10 @@ export async function onRequestPut(context) {
     } catch { /* geocodificación no crítica */ }
   }
 
-  // Si cambia el slug
-  if (body.slug && body.slug !== user.slug) {
-    const newSlug = body.slug.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 60);
-    const { results: slugCheck } = await env.DB.prepare("SELECT id FROM usuario_locales WHERE slug = ? AND id != ?").bind(newSlug, user.ul_id).all();
-    if (slugCheck.length) return Response.json({ error: "Ese slug ya está en uso" }, { status: 409 });
-    await env.DB.prepare("UPDATE usuario_locales SET slug = ? WHERE id = ?").bind(newSlug, user.ul_id).run();
-    await env.DB.prepare("UPDATE locales SET slug = ? WHERE id = ?").bind(newSlug, user.local_id).run();
-  }
+  // El slug NO se cambia desde el panel (revisión de seguridad 04/12/2026): reescribía
+  // locales.slug, la URL pública ya indexada de la ficha (quedaba en 404), y como solo
+  // se comprobaba contra usuario_locales, un dueño podía ponerse el slug de otro bar de
+  // su ciudad. Si alguien necesita cambiarlo, se hace a mano.
 
   return Response.json({ ok: true });
 }

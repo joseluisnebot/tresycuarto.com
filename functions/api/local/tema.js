@@ -1,3 +1,5 @@
+import { PENDIENTE, respuestaPendiente } from "../../_seguridad.js";
+
 async function getAuthUser(env, request) {
   const token = (request.headers.get("Authorization") || "").replace("Bearer ", "");
   if (!token) return null;
@@ -40,6 +42,7 @@ export async function onRequestPut(context) {
   const { env, request } = context;
   const user = await getAuthUser(env, request);
   if (!user) return Response.json({ error: "No autorizado" }, { status: 401 });
+  if (user.plan === PENDIENTE) return respuestaPendiente();
   if (!user.verified) return Response.json({ error: "Confirma tu email para poder cambiar el diseño." }, { status: 403 });
 
   let body;

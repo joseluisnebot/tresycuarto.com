@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useTurnstile } from "../components/useTurnstile";
 
 const CIUDADES = ["Madrid","Barcelona","Valencia","Sevilla","Bilbao","Málaga","Zaragoza","Murcia"];
 const TIPOS = ["bar","cafe","pub","biergarten"];
@@ -35,6 +36,7 @@ function UneteForm() {
     descripcion: "", contacto_email: "", contacto_nombre: "",
   });
   const [status, setStatus] = useState<Status>("idle");
+  const { containerRef, getToken } = useTurnstile();
 
   useEffect(() => {
     if (localNombre) setForm(f => ({ ...f, nombre: localNombre }));
@@ -49,11 +51,13 @@ function UneteForm() {
     e.preventDefault();
     setStatus("loading");
     try {
+      const cf_token = await getToken();
       const res = await fetch("/api/solicitud", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          cf_token,
           ...(esClaim ? { local_id: localId, tipo_solicitud: "claim" } : { tipo_solicitud: "nuevo" }),
         }),
       });
@@ -228,6 +232,7 @@ function UneteForm() {
           <p style={{ color: "#A8A29E", fontSize: "0.75rem", textAlign: "center" }}>
             Es gratis. Revisamos cada solicitud antes de publicarla.
           </p>
+          <div ref={containerRef} />
         </form>
       </div>
     </main>

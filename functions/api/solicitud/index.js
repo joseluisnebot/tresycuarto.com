@@ -1,3 +1,5 @@
+import { exigirTurnstile, superaLimite, demasiados, ip, emailValido, pareceAdulto } from "../../_seguridad.js";
+
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // Email al propietario con el enlace para crear su cuenta y gestionar la ficha
@@ -46,6 +48,15 @@ export async function onRequestPost(context) {
   if (!nombre || !ciudad || !contacto_email) {
     return Response.json({ error: "Faltan campos obligatorios" }, { status: 400 });
   }
+  // Este formulario manda correos a la dirección que se escriba: sin captcha ni límite
+  // servía para enviar spam desde hola@tresycuarto.com (revisión 04/12/2026).
+  if (!emailValido(contacto_email)) return Response.json({ error: "Email no válido" }, { status: 400 });
+  if (await superaLimite(env, `solicitud-ip:${ip(request)}`, 5, 3600)) return demasiados();
+  const fallo = await exigirTurnstile(env, request, body.cf_token);
+  if (fallo) return fallo;
+  if (pareceAdulto(nombre, descripcion, web, instagram, tiktok, direccion)) {
+    return Response.json({ error: "No podemos dar de alta este local en tresycuarto." }, { status: 400 });
+  }
 
   const esClaim = tipo_solicitud === "claim";
   const brevoHeaders = env.BREVO_API_KEY
@@ -86,7 +97,8 @@ export async function onRequestPost(context) {
       }, { status: 409 });
     }
 
-    await env.DB.prepare("UPDATE locales SET claimed = 1 WHERE id = ?").bind(local_id).run();
+    // Ya NO se marca claimed ni se concede nada aquí: el enlace lleva al registro, donde
+    // la vinculación queda pendiente hasta que JL la apruebe.
 
     // Dejar constancia del claim: sin esto el email del dueño no queda en ninguna
     // parte y no hay forma de saber quién reclamó qué ni de hacer seguimiento.
@@ -94,7 +106,7 @@ export async function onRequestPost(context) {
       await env.DB.prepare(`
         INSERT INTO solicitudes
           (nombre, ciudad, contacto_email, contacto_nombre, local_id, tipo_solicitud, estado)
-        VALUES (?, ?, ?, ?, ?, 'claim', 'auto-otorgado')
+        VALUES (?, ?, ?, ?, ?, 'claim', 'enlace-enviado')
       `).bind(nombre, ciudad, contacto_email, contacto_nombre || null, local_id).run();
     }
 
@@ -106,12 +118,12 @@ export async function onRequestPost(context) {
         method: "POST", headers: brevoHeaders,
         body: JSON.stringify({
           sender: { name: "tresycuarto", email: "hola@tresycuarto.com" },
-          to: [{ email: "JoseluisNebot@gmail.com", name: "Jose Luis" }],
-          subject: `🔑 Claim auto-otorgado: ${esc(nombre)} (${esc(ciudad)})`,
+          to: [{ email: "joseluisnebot@mifsut.com", name: "Jose Luis" }],
+          subject: `🔑 Claim solicitado (pendiente de su registro): ${esc(nombre)} (${esc(ciudad)})`,
           htmlContent: `
             <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1C1917">
-              <h2>🔑 Claim auto-otorgado</h2>
-              <p>Se ha otorgado automáticamente la gestión de una ficha existente. Si algo no cuadra, puedes revertirlo.</p>
+              <h2>🔑 Claim solicitado</h2>
+              <p>Se le ha enviado el enlace de registro. Si se registra, te llegará otro aviso: la ficha no podrá editarse hasta que lo apruebes.</p>
               <ul>
                 <li><strong>Local ID:</strong> ${esc(local_id)}</li>
                 <li><strong>Local:</strong> ${esc(nombre)}</li>
@@ -162,7 +174,7 @@ export async function onRequestPost(context) {
       method: "POST", headers: brevoHeaders,
       body: JSON.stringify({
         sender: { name: "tresycuarto", email: "hola@tresycuarto.com" },
-        to: [{ email: "JoseluisNebot@gmail.com", name: "Jose Luis" }],
+        to: [{ email: "joseluisnebot@mifsut.com", name: "Jose Luis" }],
         subject: `Nuevo local: ${esc(nombre)} (${esc(ciudad)})`,
         htmlContent: `
           <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1C1917">

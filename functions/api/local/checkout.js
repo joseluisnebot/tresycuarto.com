@@ -1,3 +1,5 @@
+import { PENDIENTE, respuestaPendiente } from "../../_seguridad.js";
+
 async function getAuthUser(env, request) {
   const token = (request.headers.get("Authorization") || "").replace("Bearer ", "");
   if (!token) return null;
@@ -37,6 +39,7 @@ export async function onRequestOptions() {
 export async function onRequestPost({ request, env }) {
   const user = await getAuthUser(env, request);
   if (!user) return Response.json({ error: "No autorizado" }, { status: 401, headers: CORS });
+  if (user.plan === PENDIENTE) return respuestaPendiente();
 
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: "JSON inválido" }, { status: 400, headers: CORS }); }

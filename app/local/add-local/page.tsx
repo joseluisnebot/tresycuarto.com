@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTurnstile } from "../../components/useTurnstile";
 
 const CIUDADES = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Bilbao", "Málaga", "Zaragoza", "Murcia"];
 const TIPOS = ["bar", "cafe", "restaurante", "cocteleria", "cerveceria", "terraza", "pub", "copas", "otro"];
@@ -20,6 +21,7 @@ type Step = "buscar" | "nuevo_local" | "confirmar";
 
 export default function AddLocal() {
   const router = useRouter();
+  const { containerRef, getToken } = useTurnstile();
   const [step, setStep] = useState<Step>("buscar");
 
   // Búsqueda
@@ -49,7 +51,7 @@ export default function AddLocal() {
   }, [router]);
 
   useEffect(() => {
-    if (busqueda.length < 2) { setResultados([]); return; }
+    if (busqueda.length < 3) { setResultados([]); return; }
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       setBuscando(true);
@@ -92,10 +94,11 @@ export default function AddLocal() {
 
     const token = localStorage.getItem("local_token");
     const esNuevo = localSeleccionado.id === "__nuevo__";
+    const cf_token = await getToken();
 
     const payload = esNuevo
-      ? { action: "add_local", nombre: nuevoNombre, tipo: nuevoTipo, ciudad: nuevaCiudad, direccion: nuevaDireccion || undefined, telefono: nuevoTelefono || undefined, web: nuevoWeb || undefined, instagram: nuevoInstagram || undefined }
-      : { action: "add_local", local_id: localSeleccionado.id };
+      ? { action: "add_local", cf_token, nombre: nuevoNombre, tipo: nuevoTipo, ciudad: nuevaCiudad, direccion: nuevaDireccion || undefined, telefono: nuevoTelefono || undefined, web: nuevoWeb || undefined, instagram: nuevoInstagram || undefined }
+      : { action: "add_local", cf_token, local_id: localSeleccionado.id };
 
     const res = await fetch("/api/local/auth", {
       method: "POST",
@@ -175,7 +178,7 @@ export default function AddLocal() {
             </div>
           )}
 
-          {busqueda.length >= 2 && !buscando && (
+          {busqueda.length >= 3 && !buscando && (
             <div style={{ marginTop: "1.25rem", padding: "1rem", background: "#FEF0DC", borderRadius: "0.875rem" }}>
               <p style={{ fontSize: "0.85rem", color: "#78716C", marginBottom: "0.6rem" }}>
                 {resultados.length === 0 ? `No encontramos "${busqueda}".` : "¿No ves tu local?"}
@@ -279,6 +282,7 @@ export default function AddLocal() {
             }}>
               {enviando ? "Añadiendo..." : "Añadir local a mi cuenta →"}
             </button>
+            <div ref={containerRef} />
           </form>
         </div>
       )}

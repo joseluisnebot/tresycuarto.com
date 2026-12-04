@@ -71,7 +71,7 @@ function LocalRegistroForm() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (busqueda.length < 2) { setResultados([]); return; }
+    if (busqueda.length < 3) { setResultados([]); return; }
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       setBuscando(true);
@@ -114,11 +114,9 @@ function LocalRegistroForm() {
     setError("");
 
     const esNuevo = localSeleccionado.id === "__nuevo__";
-    // El backend solo verifica Turnstile al dar de alta un local NUEVO. Reclamar una
-    // ficha existente no lo necesita (la cuenta nace sin verificar y no puede editar
-    // nada hasta confirmar el email), así que no se pide el token: esperar por él
-    // bloqueaba el botón y, si el captcha fallaba, devolvía un 403 al propietario.
-    const cf_token = esNuevo ? await getToken() : "";
+    // Turnstile en los dos casos (alta nueva y reclamar una ficha existente): sin él se
+    // podían reclamar fichas en masa con un script (revisión de seguridad 04/12/2026).
+    const cf_token = await getToken();
     const payload = esNuevo
       ? { action: "register_new", email, password, cf_token, nombre: nuevoNombre, tipo: nuevoTipo, ciudad: nuevaCiudad, direccion: nuevaDireccion || undefined, telefono: nuevoTelefono || undefined, web: nuevoWeb || undefined, instagram: nuevoInstagram || undefined }
       : { action: "register", email, password, cf_token, local_id: localSeleccionado.id };
@@ -203,7 +201,7 @@ function LocalRegistroForm() {
             </div>
           )}
 
-          {busqueda.length >= 2 && !buscando && (
+          {busqueda.length >= 3 && !buscando && (
             <div style={{ marginTop: "1.25rem", padding: "1rem", background: "#FEF0DC", borderRadius: "0.875rem" }}>
               <p style={{ fontSize: "0.85rem", color: "#78716C", marginBottom: "0.6rem" }}>
                 {resultados.length === 0 ? `No encontramos "${busqueda}".` : "¿No ves tu local?"}

@@ -1,3 +1,5 @@
+import { pareceAdulto, exigirTurnstile, superaLimite, demasiados, ip, PENDIENTE } from "../../_seguridad.js";
+
 // Hash password con PBKDF2 (Web Crypto — disponible en CF Workers)
 async function hashPassword(password, salt) {
   const enc = new TextEncoder();
@@ -25,16 +27,6 @@ function generateSlug(nombre, ciudad) {
 
 function sessionExpires() {
   return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-}
-
-async function verifyTurnstile(token, secret, ip) {
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `secret=${secret}&response=${token}&remoteip=${ip}`,
-  });
-  const data = await res.json();
-  return data.success === true;
 }
 
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -69,12 +61,10 @@ async function sendVerificationEmail(env, email, verifyToken, nombre) {
 // enterarse: solo se avisaba del claim, no del registro, que es el paso que importa.
 // Contenido para adultos: el 25/11/2026 se coló así un servicio de escorts. Se rechaza
 // el alta; aunque pase, el local queda pendiente de aprobación (fuente='b2b_pendiente').
-const ADULTO = /\b(e?scorts?|putas?|prostitu\w*|sexo|sexual\w*|er[oó]tic\w*|masajes? (con final|er[oó]tic\w*|t[aá]ntric\w*)|onlyfans|contactos? (para )?adultos|acompa[nñ]antes?|chicas? (de compa[nñ][ií]a|vip)|damas? de compa[nñ][ií]a|top ?damas|swinger\w*|liberal(es)? club|webcam|camgirl|xxx|porno|pornogr\w*)\b/i;
-function pareceAdulto(...campos) {
-  return ADULTO.test(campos.filter(Boolean).join(" "));
-}
-
-async function notificarAltaAdmin(env, { email, nombre, ciudad, localId, slug }) {
+// `reclamacion`: el propietario pide gestionar una ficha que YA existe. Desde el 04/12/2026
+// no se concede sola (cualquiera podía quedarse con la de cualquier bar): queda
+// usuario_locales.plan='pendiente' y no puede editar nada hasta que JL la apruebe.
+async function notificarAltaAdmin(env, { email, nombre, ciudad, localId, slug, reclamacion = false }) {
   if (!env.BREVO_API_KEY) return;
   try {
     await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -84,11 +74,15 @@ async function notificarAltaAdmin(env, { email, nombre, ciudad, localId, slug })
         sender: { name: "tresycuarto", email: "hola@tresycuarto.com" },
         // mifsut.com entra en la bandeja (la de gmail la archiva un filtro)
         to: [{ email: "joseluisnebot@mifsut.com", name: "Jose Luis" }],
-        subject: `⏳ Local nuevo pendiente de aprobar: ${esc(nombre)} (${esc(ciudad)})`,
+        subject: reclamacion
+          ? `🔑 Reclamación de ficha pendiente de aprobar: ${esc(nombre)} (${esc(ciudad)})`
+          : `⏳ Local nuevo pendiente de aprobar: ${esc(nombre)} (${esc(ciudad)})`,
         htmlContent: `
           <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#1C1917">
-            <h2>⏳ Local nuevo de un propietario, pendiente de aprobar</h2>
-            <p>No se publica (ni ficha, ni página, ni sitemap) hasta que lo apruebes: díselo a Claude en la sesión «tresycuarto».</p>
+            <h2>${reclamacion ? "🔑 Alguien quiere gestionar una ficha existente" : "⏳ Local nuevo de un propietario, pendiente de aprobar"}</h2>
+            <p>${reclamacion
+              ? "No puede editar nada (ni nombre, ni web, ni fotos, ni eventos) hasta que lo apruebes. Comprueba que es el dueño (p. ej. llamando al teléfono de la ficha) y díselo a Claude en la sesión «tresycuarto»."
+              : "No se publica (ni ficha, ni página, ni sitemap) hasta que lo apruebes: díselo a Claude en la sesión «tresycuarto»."}</p>
             <ul>
               <li><strong>Local:</strong> ${esc(nombre)} (${esc(ciudad)})</li>
               <li><strong>Email:</strong> ${esc(email)}</li>
@@ -169,6 +163,7 @@ export async function onRequestGet(context) {
     plan_expires: user.plan_expires || null,
     slug: user.slug,
     verified: user.verified === 1,
+    pendiente: user.plan === PENDIENTE,
     local,
     locales: userLocales,
   });
@@ -182,6 +177,24 @@ export async function onRequestPost(context) {
 
   const { action, email, password, local_id, cf_token } = body;
 
+  // Límite de intentos por IP (y por correo en el login). Sin esto se podían probar
+  // contraseñas sin fin y automatizar altas y reclamaciones.
+  const ipCliente = ip(request);
+  if (action === "login") {
+    if (await superaLimite(env, `login-ip:${ipCliente}`, 30, 900)) return demasiados();
+    if (email && await superaLimite(env, `login-email:${String(email).toLowerCase().trim()}`, 8, 900)) return demasiados();
+  } else if (["register", "register_new", "add_local"].includes(action)) {
+    if (await superaLimite(env, `alta-ip:${ipCliente}`, 6, 3600)) return demasiados();
+  }
+
+  // Turnstile en todo lo que crea cuentas o vincula locales (alta nueva, reclamar una
+  // ficha existente y añadir local). Antes reclamar no lo pedía y se podía automatizar
+  // la toma de miles de fichas. El login no lo lleva: lo frena el límite de intentos.
+  if (["register", "register_new", "add_local"].includes(action)) {
+    const fallo = await exigirTurnstile(env, request, cf_token);
+    if (fallo) return fallo;
+  }
+
   // add_local no necesita email/password — el usuario ya está autenticado
   if (action !== "add_local") {
     if (!action || !email || !password) {
@@ -189,22 +202,6 @@ export async function onRequestPost(context) {
     }
     if (password.length < 8) {
       return Response.json({ error: "La contraseña debe tener al menos 8 caracteres" }, { status: 400 });
-    }
-    // Turnstile SOLO en `register_new` (dar de alta un local que no existe), que es
-    // el vector real de spam: crea filas nuevas en `locales`.
-    //
-    // Reclamar una ficha YA EXISTENTE (`register`) no lo exige. Motivo: el captcha
-    // aquí era protección redundante y estaba costando usuarios reales — la cuenta
-    // nace con `verified=0` y TODA edición (perfil, fotos, menú, eventos, tema)
-    // devuelve 403 hasta que el dueño confirma su email, así que un bot que se
-    // registre no puede tocar nada sin controlar ese buzón. A cambio, el 403
-    // "Verificación fallida" dejaba fuera a propietarios legítimos: es exactamente
-    // lo que reportó por email un dueño de Málaga el 10/09/2026, y encaja con que
-    // en toda la vida del proyecto no se haya registrado ni un propietario real.
-    if (action === "register_new" && env.TURNSTILE_SECRET) {
-      const ip = request.headers.get("CF-Connecting-IP") || "";
-      const ok = await verifyTurnstile(cf_token || "", env.TURNSTILE_SECRET, ip);
-      if (!ok) return Response.json({ error: "Verificación fallida, inténtalo de nuevo" }, { status: 403 });
     }
   }
 
@@ -243,23 +240,23 @@ export async function onRequestPost(context) {
     ).bind(email, passwordHash, salt, sessionToken, expires, verifyToken).run();
     const userId = userMeta.last_row_id;
 
-    // Crear relación usuario-local
+    // Crear relación usuario-local, PENDIENTE de que JL la apruebe (ver notificarAltaAdmin)
     await env.DB.prepare(
-      "INSERT INTO usuario_locales (usuario_id, local_id, slug, trial_inicio) VALUES (?, ?, ?, datetime('now'))"
-    ).bind(userId, local_id, slug).run();
+      "INSERT INTO usuario_locales (usuario_id, local_id, slug, trial_inicio, plan) VALUES (?, ?, ?, datetime('now'), ?)"
+    ).bind(userId, local_id, slug, PENDIENTE).run();
 
-    // Marcar el local como claimed.
+    // `claimed = 1` se pone al APROBAR, no aquí: si no, la ficha dejaba de ofrecer
+    // «¿eres el dueño?» en cuanto alguien la reclamaba, fuera o no el dueño.
     // NO se toca `locales.slug`: ese slug es la URL pública de la ficha
     // (/locales/<ciudad>/<slug>), ya indexada en Google y referenciada en la lista
     // blanca de _ranking_whitelist.js. Reescribirlo aquí convertía la ficha en un 404
     // en el momento en que el dueño se registraba. El slug de la cuenta (nombre-ciudad,
     // usado por la página link-in-bio /<slug>) vive en usuario_locales.slug.
-    await env.DB.prepare("UPDATE locales SET claimed = 1 WHERE id = ?").bind(local_id).run();
 
     await sendVerificationEmail(env, email, verifyToken, local.nombre);
-    await notificarAltaAdmin(env, { email, nombre: local.nombre, ciudad: local.ciudad, localId: local_id, slug });
+    await notificarAltaAdmin(env, { email, nombre: local.nombre, ciudad: local.ciudad, localId: local_id, slug, reclamacion: true });
 
-    return Response.json({ ok: true, token: sessionToken, slug, local_id, email });
+    return Response.json({ ok: true, token: sessionToken, slug, local_id, email, pendiente: true });
   }
 
   // --- REGISTER NEW (local no existe en DB) ---
@@ -366,12 +363,16 @@ export async function onRequestPost(context) {
       const { results: slugExists } = await env.DB.prepare("SELECT id FROM usuario_locales WHERE slug = ?").bind(slug).all();
       if (slugExists.length) slug = `${slug}-${randomHex(3)}`;
 
+      // Pendiente de aprobación, como en `register`. Y NUNCA se toca `locales.slug`:
+      // es la URL pública ya indexada de la ficha (antes aquí se reescribía y daba 404).
       await env.DB.prepare(
-        "INSERT INTO usuario_locales (usuario_id, local_id, slug, trial_inicio) VALUES (?, ?, ?, datetime('now'))"
-      ).bind(userId, local_id, slug).run();
-      await env.DB.prepare("UPDATE locales SET claimed = 1, slug = ? WHERE id = ?").bind(slug, local_id).run();
+        "INSERT INTO usuario_locales (usuario_id, local_id, slug, trial_inicio, plan) VALUES (?, ?, ?, datetime('now'), ?)"
+      ).bind(userId, local_id, slug, PENDIENTE).run();
 
-      return Response.json({ ok: true, local_id, slug });
+      const { results: yo } = await env.DB.prepare("SELECT email FROM usuarios WHERE id = ?").bind(userId).all();
+      await notificarAltaAdmin(env, { email: yo[0]?.email || "?", nombre: local.nombre, ciudad: local.ciudad, localId: local_id, slug, reclamacion: true });
+
+      return Response.json({ ok: true, local_id, slug, pendiente: true });
     }
 
     // Local nuevo (no existe en DB)

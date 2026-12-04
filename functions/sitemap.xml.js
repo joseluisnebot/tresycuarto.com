@@ -3,6 +3,7 @@
 // - Páginas de intención (alto CTR): /tardeo, /terrazas, /rutas
 // - Fichas de locales enriquecidos: slug + rating > 0 + photo_url (URLs limpias)
 // NUNCA incluir: osm_node_* directos
+import { conCache } from "./_seguridad.js";
 import CITIES from "../data/cities.json";
 import RUTAS from "../data/rutas.json";
 import TERRAZAS from "../data/terrazas-por-ciudad.json";
@@ -52,7 +53,7 @@ const CIUDAD_TO_SLUG = {
   "Mérida":"merida","Molina de Segura":"molina-de-segura","Vélez-Málaga":"velez-malaga","Linares":"linares",
 };
 
-export async function onRequestGet(context) {
+async function generar(context) {
   const { env } = context;
   const hoy = new Date().toISOString().split("T")[0];
 
@@ -71,7 +72,7 @@ export async function onRequestGet(context) {
   // estaría ofreciendo a Google páginas que luego le dicen que no las indexe.
   const { results: deDuenos } = await env.DB.prepare(
     `SELECT l.ciudad, l.slug FROM locales l
-       JOIN usuario_locales ul ON ul.local_id = l.id
+       JOIN usuario_locales ul ON ul.local_id = l.id AND (ul.plan IS NULL OR ul.plan <> 'pendiente')
       WHERE l.slug IS NOT NULL AND l.slug != ''
         AND l.fuente NOT IN ('demo','spam','b2b_pendiente')
         AND l.descripcion IS NOT NULL AND l.descripcion != ''
@@ -140,4 +141,8 @@ export async function onRequestGet(context) {
 export async function onRequestHead(context) {
   const r = await onRequestGet(context);
   return new Response(null, { status: r.status, headers: r.headers });
+}
+
+export async function onRequestGet(context) {
+  return conCache(context, 3600, generar);
 }

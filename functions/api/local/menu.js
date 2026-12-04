@@ -1,3 +1,5 @@
+import { PENDIENTE, respuestaPendiente } from "../../_seguridad.js";
+
 async function getAuthUser(env, request) {
   const token = (request.headers.get("Authorization") || "").replace("Bearer ", "");
   if (!token) return null;
@@ -34,6 +36,7 @@ export async function onRequestPost(context) {
   const { env, request } = context;
   const user = await getAuthUser(env, request);
   if (!user) return Response.json({ error: "No autorizado" }, { status: 401 });
+  if (user.plan === PENDIENTE) return respuestaPendiente();
   if (!user.verified) return Response.json({ error: "Confirma tu email para poder subir tu carta." }, { status: 403 });
 
   let formData;
@@ -81,6 +84,7 @@ export async function onRequestDelete(context) {
   const { env, request } = context;
   const user = await getAuthUser(env, request);
   if (!user) return Response.json({ error: "No autorizado" }, { status: 401 });
+  if (user.plan === PENDIENTE) return respuestaPendiente();
   if (!user.verified) return Response.json({ error: "Confirma tu email para poder gestionar tu carta." }, { status: 403 });
 
   const { results } = await env.DB.prepare("SELECT menu_url FROM locales WHERE id = ?").bind(user.local_id).all();
