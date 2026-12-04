@@ -1,12 +1,13 @@
+import { exigirAdmin } from "../../_seguridad.js";
+
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export async function onRequestPost(context) {
   const { env, request } = context;
 
   const token = new URL(request.url).searchParams.get("token");
-  if (!token || token !== env.ADMIN_TOKEN) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denegado = await exigirAdmin(env, request, token);
+  if (denegado) return denegado;
 
   const { id, accion } = await request.json();
   if (!id || !["aceptar", "descartar"].includes(accion)) {

@@ -1,12 +1,13 @@
+import { exigirAdmin } from "../../_seguridad.js";
+
 const ZONE_ID = "5cde45781dcb65b4336b5c8626603520";
 
 export async function onRequestGet(context) {
   const { env, request } = context;
 
   const token = new URL(request.url).searchParams.get("token");
-  if (!token || token !== env.ADMIN_TOKEN) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denegado = await exigirAdmin(env, request, token);
+  if (denegado) return denegado;
 
   const hace7dias = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 

@@ -1,3 +1,4 @@
+import { conCache } from "./_seguridad.js";
 const CIUDADES_MAP = {
   "madrid": "Madrid",
   "barcelona": "Barcelona",
@@ -29,7 +30,7 @@ const CIUDADES_MAP = {
   "zamora": "Zamora",
 };
 
-export async function onRequestGet(context) {
+async function generar(context) {
   const { env, params } = context;
   const ciudadSlug = params.ciudad.toLowerCase();
   const ciudad = CIUDADES_MAP[ciudadSlug];
@@ -58,4 +59,8 @@ export async function onRequestGet(context) {
       "Cache-Control": "public, max-age=86400",
     },
   });
+}
+
+export async function onRequestGet(context) {
+  return conCache(context, 3600, generar);
 }

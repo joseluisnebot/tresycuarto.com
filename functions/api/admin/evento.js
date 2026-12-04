@@ -1,3 +1,5 @@
+import { exigirAdmin } from "../../_seguridad.js";
+
 /**
  * POST /api/admin/evento?token=X
  * Body: { id, accion: "aprobar" | "rechazar" }
@@ -8,9 +10,8 @@ export async function onRequestPost(context) {
   const { env, request } = context;
 
   const token = new URL(request.url).searchParams.get("token");
-  if (!token || token !== env.ADMIN_TOKEN) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denegado = await exigirAdmin(env, request, token);
+  if (denegado) return denegado;
 
   let body;
   try { body = await request.json(); } catch {

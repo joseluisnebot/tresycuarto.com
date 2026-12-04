@@ -4,7 +4,8 @@ export async function onRequestGet({ request, env }) {
   const url   = new URL(request.url);
   const lat   = parseFloat(url.searchParams.get("lat"));
   const lon   = parseFloat(url.searchParams.get("lon"));
-  const radio = parseFloat(url.searchParams.get("radio") || "1000"); // metros
+  // Tope de 5 km: con radio=999999999 cada llamada leía la tabla entera de D1
+  const radio = Math.min(Math.max(parseFloat(url.searchParams.get("radio") || "1000") || 1000, 100), 5000); // metros
 
   if (isNaN(lat) || isNaN(lon)) return Response.json({ error: "Coordenadas inválidas" }, { status: 400, headers: CORS });
 

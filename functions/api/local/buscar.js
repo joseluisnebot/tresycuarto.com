@@ -13,7 +13,8 @@ export async function onRequestGet(context) {
     return Response.json({ results }, { headers: { "Access-Control-Allow-Origin": "*" } });
   }
 
-  if (q.length < 2) return Response.json({ results: [] });
+  // LIKE '%q%' recorre toda la tabla (~43.000 filas): mínimo 3 letras y como mucho 60
+  if (q.length < 3 || q.length > 60) return Response.json({ results: [] });
 
   const like = `%${q}%`;
   let stmt;

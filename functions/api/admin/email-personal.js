@@ -1,11 +1,12 @@
+import { exigirAdmin } from "../../_seguridad.js";
+
 // Gestión de emails personales — aprobar (mover a email) o descartar
 export async function onRequestPost(context) {
   const { env, request } = context;
 
   const token = new URL(request.url).searchParams.get("token");
-  if (!token || token !== env.ADMIN_TOKEN) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denegado = await exigirAdmin(env, request, token);
+  if (denegado) return denegado;
 
   const { local_id, accion } = await request.json();
   if (!local_id || !["aprobar", "descartar"].includes(accion)) {
