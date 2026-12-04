@@ -25,11 +25,17 @@ export async function onRequestPost({ request, env }) {
   if (!env.EMBUDO || BOTS.test(request.headers.get("User-Agent") || "")) {
     return new Response(null, { status: 204 });
   }
+  // Solo lo que manda la propia web (sendBeacon y fetch llevan Origin). No impide
+  // falsificarlo con un script, pero sí ensuciar el embudo desde otras webs o con curl
+  // a secas. Además, la ruta tiene que ser una ruta del sitio.
+  const origen = request.headers.get("Origin") || "";
+  if (!/^https:\/\/(www\.)?tresycuarto\.com$/.test(origen)) return new Response(null, { status: 204 });
   let d;
   try { d = JSON.parse(await request.text()); } catch { return new Response(null, { status: 204 }); }
   if (!EVENTOS.has(d.e)) return new Response(null, { status: 204 });
 
   const path = String(d.p || "").slice(0, 200);
+  if (!/^\/[\w\-./%]*$/.test(path)) return new Response(null, { status: 204 });
   env.EMBUDO.writeDataPoint({
     blobs: [d.e, path, tipoPagina(path), request.cf?.country || "", String(d.x || "").slice(0, 200)],
     doubles: [1],

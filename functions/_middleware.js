@@ -24,7 +24,10 @@ export async function onRequest(context) {
     return next();
   }
 
-  if (url.hostname === "www.tresycuarto.com") {
+  // www y el dominio de Pages (tresycuarto.pages.dev) → dominio principal. El de Pages
+  // servía la web entera como un segundo origen. Las vistas previas de cada despliegue
+  // (<hash>.tresycuarto.pages.dev) se dejan: sirven para probar y ya llevan noindex.
+  if (url.hostname === "www.tresycuarto.com" || url.hostname === "tresycuarto.pages.dev") {
     url.hostname = "tresycuarto.com";
     return Response.redirect(url.toString(), 301);
   }

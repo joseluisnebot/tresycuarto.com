@@ -76,7 +76,7 @@ export default async function EventoPage({ params }: { params: Promise<{ slug: s
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <EventoDetalle evento={ev} />
     </>

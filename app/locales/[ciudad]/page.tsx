@@ -127,7 +127,7 @@ export default async function Page(
         <script
           key={i}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(s).replace(/</g, "\\u003c") }}
         />
       ))}
       <CiudadPage slug={ciudad} />

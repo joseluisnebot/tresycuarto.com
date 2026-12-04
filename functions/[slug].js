@@ -119,7 +119,7 @@ function jsonLd(local) {
   if (urlSegura(local.web)) d.url = urlSegura(local.web);
   if (local.foto_perfil) d.image = local.foto_perfil;
   if (local.lat && local.lon) d.geo = { "@type": "GeoCoordinates", latitude: local.lat, longitude: local.lon };
-  if (local.rating) d.aggregateRating = { "@type": "AggregateRating", ratingValue: local.rating, reviewCount: local.rating_count || 1 };
+  // Sin aggregateRating (regla 6 de CLAUDE.md): Google no admite notas copiadas de otra web.
   return `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, "\\u003c")}</script>`;
 }
 
