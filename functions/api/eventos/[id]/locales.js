@@ -24,7 +24,7 @@ export async function onRequestGet(context) {
     SELECT l.id, l.nombre, l.tipo, l.ciudad, l.slug, l.direccion, l.horario, l.terraza, l.web, l.instagram, l.lat, l.lon, el.distancia_m
     FROM eventos_geo_locales el
     JOIN locales l ON l.id = el.local_id
-    WHERE el.evento_id = ?
+    WHERE el.evento_id = ? AND (l.fuente IS NULL OR l.fuente NOT IN ('spam','b2b_pendiente'))
     ORDER BY el.distancia_m ASC
   `).bind(id).all();
 

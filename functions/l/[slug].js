@@ -1,9 +1,10 @@
+import { urlSegura } from "../_seguridad.js";
 export async function onRequestGet(context) {
   const { env, params } = context;
   const slug = params.slug;
 
   const { results: ulRows } = await env.DB.prepare(
-    "SELECT local_id, slug FROM usuario_locales WHERE slug = ?"
+    "SELECT local_id, slug FROM usuario_locales WHERE slug = ? AND (plan IS NULL OR plan <> 'pendiente')"
   ).bind(slug).all();
 
   if (!ulRows.length) {
@@ -12,7 +13,7 @@ export async function onRequestGet(context) {
 
   const ul = ulRows[0];
   const { results } = await env.DB.prepare(
-    "SELECT nombre, tipo, ciudad, direccion, telefono, web, instagram, horario, terraza, musica, descripcion, foto_perfil, fotos, menu_url, redes FROM locales WHERE id = ?"
+    "SELECT nombre, tipo, ciudad, direccion, telefono, web, instagram, horario, terraza, musica, descripcion, foto_perfil, fotos, menu_url, redes FROM locales WHERE id = ? AND (fuente IS NULL OR fuente NOT IN ('spam','b2b_pendiente'))"
   ).bind(ul.local_id).all();
 
   if (!results.length) {
@@ -20,7 +21,7 @@ export async function onRequestGet(context) {
   }
 
   const local = results[0];
-  const fotos = local.fotos ? JSON.parse(local.fotos) : [];
+  const fotos = (() => { try { return JSON.parse(local.fotos || "[]"); } catch { return []; } })();
 
   const hoy = new Date().toISOString().slice(0, 10);
   const { results: eventoRows } = await env.DB.prepare(
@@ -58,8 +59,8 @@ function buildHtml(local, slug, fotos = [], eventos = []) {
     if (meta && valor) links.push({ icon: meta.icon, label: meta.label(valor), url: meta.url(valor) });
   }
 
-  if (local.web) {
-    const webUrl = local.web.startsWith("http") ? local.web : `https://${local.web}`;
+  if (urlSegura(local.web)) {
+    const webUrl = urlSegura(local.web);
     const domain = webUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
     links.push({ icon: "🌐", label: `https://${domain}`, url: webUrl });
   }
@@ -145,7 +146,7 @@ function buildHtml(local, slug, fotos = [], eventos = []) {
               <div>
                 <p style="font-size:0.95rem;font-weight:700;color:#1C1917">${esc(e.titulo)}</p>
                 ${e.descripcion ? `<p style="font-size:0.8rem;color:#78716C;margin-top:0.25rem">${esc(e.descripcion)}</p>` : ""}
-                ${e.enlace ? `<a href="${esc(e.enlace)}" target="_blank" rel="noopener" style="font-size:0.8rem;color:#0EA5E9;margin-top:0.25rem;display:inline-block;font-weight:600">🔗 Más info</a>` : ""}
+                ${urlSegura(e.enlace) ? `<a href="${esc(urlSegura(e.enlace))}" target="_blank" rel="noopener" style="font-size:0.8rem;color:#0EA5E9;margin-top:0.25rem;display:inline-block;font-weight:600">🔗 Más info</a>` : ""}
               </div>
               <div style="text-align:right;flex-shrink:0;">
                 <p style="font-size:0.78rem;font-weight:600;color:#FB923C;white-space:nowrap">📅 ${fecha}</p>

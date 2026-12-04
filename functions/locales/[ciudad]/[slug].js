@@ -1,6 +1,7 @@
 // Ficha individual de local — URL limpia para SEO
 // /locales/sevilla/bodeguita-la-reja
 import { RANKING } from "../../_ranking_whitelist.js";
+import { jsonLd, urlSegura } from "../../_seguridad.js";
 
 const CIUDAD_MAP = {
   "albacete":"Albacete","alcala-de-henares":"Alcalá de Henares","algeciras":"Algeciras",
@@ -102,7 +103,8 @@ function renderLocal(local, ciudadSlug, bioSlug = null, eventos = []) {
   ].filter(Boolean);
   const desc = local.descripcion_google || local.descripcion || descParts.join(". ");
 
-  const schema = JSON.stringify({
+  // jsonLd() escapa "<": con JSON.stringify a secas, un nombre con </script> ejecutaba código
+  const schema = jsonLd({
     "@context": "https://schema.org",
     "@type": "BarOrPub",
     name: local.nombre,
@@ -113,7 +115,7 @@ function renderLocal(local, ciudadSlug, bioSlug = null, eventos = []) {
       addressCountry: "ES",
     } : undefined,
     telephone: local.telefono || undefined,
-    url: local.web || canonicalUrl,
+    url: urlSegura(local.web) || canonicalUrl,
     openingHours: local.horario || undefined,
     priceRange: local.price_level || undefined,
     // Sin aggregateRating: Google no admite valoraciones copiadas de otra web
@@ -127,7 +129,7 @@ function renderLocal(local, ciudadSlug, bioSlug = null, eventos = []) {
     image: fotoPrincipal || undefined,
   });
 
-  const breadcrumb = JSON.stringify({
+  const breadcrumb = jsonLd({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
@@ -299,7 +301,7 @@ function renderLocal(local, ciudadSlug, bioSlug = null, eventos = []) {
       </div></div>` : ""}
 
       ${local.telefono ? `<div class="row"><span class="icon">📞</span><div><div class="label">Teléfono</div><a class="value" href="tel:${esc(local.telefono)}">${esc(local.telefono)}</a></div></div>` : ""}
-      ${local.web ? `<div class="row"><span class="icon">🌐</span><div><div class="label">Web</div><a class="value" href="${esc(local.web)}" target="_blank" rel="noopener">${esc(local.web.replace(/^https?:\/\//,""))}</a></div></div>` : ""}
+      ${urlSegura(local.web) ? `<div class="row"><span class="icon">🌐</span><div><div class="label">Web</div><a class="value" href="${esc(urlSegura(local.web))}" target="_blank" rel="noopener">${esc(local.web.replace(/^https?:\/\//,""))}</a></div></div>` : ""}
       ${local.instagram ? `<div class="row"><span class="icon">📸</span><div><div class="label">Instagram</div><a class="value" href="https://instagram.com/${esc(local.instagram)}" target="_blank" rel="noopener">@${esc(local.instagram)}</a></div></div>` : ""}
       ${local.menu_url ? `<div class="row"><span class="icon">📖</span><div><div class="label">Carta</div><a class="value" href="${esc(local.menu_url)}" target="_blank" rel="noopener">Ver la carta</a></div></div>` : ""}
       ${(local.lat && local.lon) ? `<div class="row"><span class="icon">🧭</span><div><div class="label">Cómo llegar</div><a class="value" href="https://maps.google.com/maps?daddr=${local.lat},${local.lon}" target="_blank" rel="noopener">Abrir navegación</a></div></div>` : ""}
@@ -319,7 +321,7 @@ function renderLocal(local, ciudadSlug, bioSlug = null, eventos = []) {
         return `<div class="evento">
           <div class="fecha"><div class="dia">${esc(d || "")}</div><div class="mes">${MES}</div></div>
           <div>
-            <div class="tit">${ev.enlace ? `<a href="${esc(ev.enlace)}" target="_blank" rel="noopener" style="color:inherit">${esc(ev.titulo)}</a>` : esc(ev.titulo)}</div>
+            <div class="tit">${urlSegura(ev.enlace) ? `<a href="${esc(urlSegura(ev.enlace))}" target="_blank" rel="noopener" style="color:inherit">${esc(ev.titulo)}</a>` : esc(ev.titulo)}</div>
             ${ev.descripcion ? `<div class="meta">${esc(ev.descripcion)}</div>` : ""}
             ${meta ? `<div class="meta">${meta}</div>` : ""}
           </div>
@@ -476,7 +478,7 @@ export async function onRequestGet(context) {
   if (results[0].claimed === 1) {
     const hoy = new Date().toISOString().slice(0, 10);
     const [ul, ev] = await Promise.all([
-      env.DB.prepare("SELECT slug FROM usuario_locales WHERE local_id = ? LIMIT 1").bind(results[0].id).all(),
+      env.DB.prepare("SELECT slug FROM usuario_locales WHERE local_id = ? AND (plan IS NULL OR plan <> 'pendiente') LIMIT 1").bind(results[0].id).all(),
       env.DB.prepare(
         "SELECT titulo, descripcion, fecha, hora_inicio, hora_fin, precio, enlace FROM eventos WHERE local_id = ? AND fecha >= ? ORDER BY fecha ASC LIMIT 5"
       ).bind(results[0].id, hoy).all(),

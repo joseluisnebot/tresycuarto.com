@@ -1,3 +1,4 @@
+import { urlSegura } from "./_seguridad.js";
 // Visor de fotos ampliadas, compartido por las tres plantillas de la página de bio
 // (fresh, bold, elegante). Se abre al pinchar cualquier imagen marcada con
 // `data-zoom` y se cierra con clic o con Escape. Sin librerías.
@@ -28,7 +29,7 @@ export async function onRequestGet(context) {
   const slug = params.slug;
 
   const { results: ulRows } = await env.DB.prepare(
-    "SELECT local_id, slug, theme FROM usuario_locales WHERE slug = ?"
+    "SELECT local_id, slug, theme FROM usuario_locales WHERE slug = ? AND (plan IS NULL OR plan <> 'pendiente')"
   ).bind(slug).all();
 
   if (!ulRows.length) {
@@ -115,7 +116,7 @@ function jsonLd(local) {
   };
   if (local.direccion) d.address.streetAddress = local.direccion;
   if (local.telefono) d.telephone = local.telefono;
-  if (local.web) d.url = local.web.startsWith("http") ? local.web : `https://${local.web}`;
+  if (urlSegura(local.web)) d.url = urlSegura(local.web);
   if (local.foto_perfil) d.image = local.foto_perfil;
   if (local.lat && local.lon) d.geo = { "@type": "GeoCoordinates", latitude: local.lat, longitude: local.lon };
   if (local.rating) d.aggregateRating = { "@type": "AggregateRating", ratingValue: local.rating, reviewCount: local.rating_count || 1 };
@@ -171,8 +172,8 @@ function getLinks(local, redesArr) {
     const h = local.instagram.replace(/^@/,"").replace(/.*instagram\.com\//,"").replace(/\/$/,"");
     if (h) links.push({ icon: "📸", label: `@${h}`, url: `https://instagram.com/${h}` });
   }
-  if (local.web) {
-    const u = local.web.startsWith("http") ? local.web : `https://${local.web}`;
+  if (urlSegura(local.web)) {
+    const u = urlSegura(local.web);
     const d = u.replace(/^https?:\/\/(www\.)?/,"").replace(/\/$/,"");
     links.push({ icon: "🌐", label: d, url: u });
   }
@@ -254,7 +255,7 @@ function buildBold(local, fotos, redesArr, eventos, paleta, sections) {
               ${e.precio?`<span style="font-size:0.68rem;color:#4ADE80;font-weight:700;background:#052e16;padding:0.1rem 0.45rem;border-radius:999px">${esc(e.precio)}</span>`:""}
             </div>
           </div>
-          ${e.enlace?`<a href="${esc(e.enlace)}" target="_blank" rel="noopener" style="font-size:0.76rem;color:${accent};font-weight:700;flex-shrink:0">Ver ↗</a>`:""}
+          ${urlSegura(e.enlace)?`<a href="${esc(urlSegura(e.enlace))}" target="_blank" rel="noopener" style="font-size:0.76rem;color:${accent};font-weight:700;flex-shrink:0">Ver ↗</a>`:""}
         </div>`).join("")}
       </div>
     </section>` : "";
@@ -334,7 +335,7 @@ function buildFresh(local, fotos, redesArr, eventos, paleta, sections) {
             <p style="font-weight:800;color:#1C1917;font-size:0.95rem;margin:0 0 0.2rem">${esc(e.titulo)}</p>
             ${e.descripcion?`<p style="font-size:0.8rem;color:#64748B;margin:0">${esc(e.descripcion)}</p>`:""}
             ${e.precio?`<span style="display:inline-block;margin-top:0.4rem;background:#DCFCE7;color:#059669;font-size:0.7rem;font-weight:700;padding:0.15rem 0.55rem;border-radius:999px">${esc(e.precio)}</span>`:""}
-            ${e.enlace?`<a href="${esc(e.enlace)}" target="_blank" rel="noopener" style="font-size:0.78rem;color:${accent};font-weight:700;display:inline-block;margin-top:0.3rem;margin-left:0.4rem">Ver más →</a>`:""}
+            ${urlSegura(e.enlace)?`<a href="${esc(urlSegura(e.enlace))}" target="_blank" rel="noopener" style="font-size:0.78rem;color:${accent};font-weight:700;display:inline-block;margin-top:0.3rem;margin-left:0.4rem">Ver más →</a>`:""}
           </div>
           <div style="text-align:center;flex-shrink:0;background:${accent};color:#fff;border-radius:0.85rem;padding:0.5rem 0.7rem;min-width:54px">
             <div style="font-size:0.68rem;font-weight:700;text-transform:uppercase;opacity:0.85">${formatFecha(e.fecha).split(",")[0]}</div>
@@ -419,7 +420,7 @@ function buildElegante(local, fotos, redesArr, eventos, paleta, sections) {
           <div>
             <p style="font-family:'Playfair Display',Georgia,serif;font-weight:700;color:#111827;font-size:1.1rem;margin:0 0 0.3rem">${esc(e.titulo)}</p>
             ${e.descripcion?`<p style="font-size:0.85rem;color:#6B7280;margin:0;line-height:1.5">${esc(e.descripcion)}</p>`:""}
-            ${e.enlace?`<a href="${esc(e.enlace)}" target="_blank" rel="noopener" style="font-size:0.82rem;color:${accent};font-weight:600;display:inline-block;margin-top:0.4rem">Reservar →</a>`:""}
+            ${urlSegura(e.enlace)?`<a href="${esc(urlSegura(e.enlace))}" target="_blank" rel="noopener" style="font-size:0.82rem;color:${accent};font-weight:600;display:inline-block;margin-top:0.4rem">Reservar →</a>`:""}
           </div>
           <div style="text-align:right;flex-shrink:0">
             <p style="font-size:0.82rem;font-weight:600;color:#374151;white-space:nowrap;text-transform:capitalize">${formatFecha(e.fecha)}</p>
