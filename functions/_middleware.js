@@ -1,3 +1,5 @@
+import { CABECERAS } from "./_seguridad.js";
+
 // Redirección www → apex.
 //
 // www.tresycuarto.com está dado de alta como dominio personalizado del proyecto
@@ -27,5 +29,10 @@ export async function onRequest(context) {
     return Response.redirect(url.toString(), 301);
   }
 
-  return next();
+  // Cabeceras de seguridad en todo lo que pasa por Functions (fichas, bio, home, API).
+  // Lo excluido en _routes.json las recibe de public/_headers.
+  const r = await next();
+  const out = new Response(r.body, r);
+  for (const [k, v] of Object.entries(CABECERAS)) out.headers.set(k, v);
+  return out;
 }
