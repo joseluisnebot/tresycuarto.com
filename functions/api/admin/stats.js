@@ -1,11 +1,11 @@
-import { exigirAdmin } from "../../_seguridad.js";
+import { exigirAdmin, tokenBearer } from "../../_seguridad.js";
 
 const ZONE_ID = "5cde45781dcb65b4336b5c8626603520";
 
 export async function onRequestGet(context) {
   const { env, request } = context;
 
-  const token = new URL(request.url).searchParams.get("token");
+  const token = tokenBearer(request);   // cabecera, no ?token= (se quedaba en logs)
   const denegado = await exigirAdmin(env, request, token);
   if (denegado) return denegado;
 

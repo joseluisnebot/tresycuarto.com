@@ -1,10 +1,10 @@
-import { exigirAdmin } from "../../_seguridad.js";
+import { exigirAdmin, tokenBearer } from "../../_seguridad.js";
 
 // Gestión de emails personales — aprobar (mover a email) o descartar
 export async function onRequestPost(context) {
   const { env, request } = context;
 
-  const token = new URL(request.url).searchParams.get("token");
+  const token = tokenBearer(request);   // cabecera, no ?token= (se quedaba en logs)
   const denegado = await exigirAdmin(env, request, token);
   if (denegado) return denegado;
 

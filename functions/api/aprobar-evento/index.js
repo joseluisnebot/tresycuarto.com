@@ -7,6 +7,8 @@
  * Devuelve página HTML de confirmación.
  */
 
+import { escHtml } from "../../_seguridad.js";
+
 const LISTMONK_URL     = "https://listmonk.tresycuarto.com";
 const LISTMONK_LIST_ID = 3;
 
@@ -50,12 +52,38 @@ function page(title, icon, message, color, detail = "") {
   });
 }
 
+// GET (el enlace del correo) solo pide confirmación; el cambio se hace con POST. Los
+// antivirus y escáneres de enlaces del correo abren los GET y aprobaban o rechazaban
+// newsletters sin que nadie pulsara nada (revisión de seguridad 04/12/2026).
 export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const id     = url.searchParams.get("id");
   const token  = url.searchParams.get("token");
   const accion = url.searchParams.get("accion");
+  if (!id || !token || !["aprobar", "rechazar"].includes(accion)) {
+    return page("Enlace inválido", "❌", "Este enlace no es válido o está incompleto.", "#EF4444");
+  }
+  const row = await env.DB.prepare(
+    "SELECT nombre, ciudad, estado FROM eventos_geo WHERE id = ? AND token_aprobacion = ? AND activo = 1"
+  ).bind(id, token).first();
+  if (!row || row.estado === "enviado" || (row.estado === "aprobado" && accion === "aprobar")) {
+    return procesar(env, id, token, accion);   // páginas informativas, sin cambios
+  }
+  const verbo = accion === "aprobar" ? "Aprobar" : "Rechazar";
+  return page(`${verbo} newsletter`, accion === "aprobar" ? "📅" : "🚫",
+    `¿${verbo} la newsletter de <strong>${escHtml(row.nombre)}</strong> (${escHtml(row.ciudad)})?`,
+    accion === "aprobar" ? "#22C55E" : "#EF4444",
+    `<form method="POST"><input type="hidden" name="id" value="${escHtml(id)}"><input type="hidden" name="token" value="${escHtml(token)}"><input type="hidden" name="accion" value="${escHtml(accion)}"><button type="submit" style="margin-top:1rem;background:#FB923C;color:#1C1917;border:0;border-radius:10px;padding:0.7rem 1.4rem;font-weight:800;font-size:0.95rem;cursor:pointer">Sí, ${verbo.toLowerCase()}</button></form>`);
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const form = await request.formData().catch(() => null);
+  return procesar(env, String(form?.get("id") || ""), String(form?.get("token") || ""), String(form?.get("accion") || ""));
+}
+
+async function procesar(env, id, token, accion) {
 
   if (!id || !token || !["aprobar", "rechazar"].includes(accion)) {
     return page("Enlace inválido", "❌", "Este enlace no es válido o está incompleto.", "#EF4444");
@@ -75,8 +103,8 @@ export async function onRequestGet(context) {
 
   if (row.estado === "enviado") {
     return page("Ya enviada", "✅",
-      `La newsletter de <strong>${row.nombre}</strong> ya fue enviada a los suscriptores.`,
-      "#22C55E", `Evento: ${row.nombre} · ${row.ciudad}`);
+      `La newsletter de <strong>${escHtml(row.nombre)}</strong> ya fue enviada a los suscriptores.`,
+      "#22C55E", `Evento: ${escHtml(row.nombre)} · ${escHtml(row.ciudad)}`);
   }
 
   if (row.estado === "aprobado" && accion === "aprobar") {
@@ -95,9 +123,9 @@ export async function onRequestGet(context) {
     await db.prepare("UPDATE eventos_geo SET estado = 'rechazado', token_aprobacion = NULL WHERE id = ?")
       .bind(id).run();
     return page("Newsletter rechazada", "🚫",
-      `La newsletter de <strong>${row.nombre}</strong> ha sido rechazada y no se enviará.`,
+      `La newsletter de <strong>${escHtml(row.nombre)}</strong> ha sido rechazada y no se enviará.`,
       "#EF4444",
-      `Para regenerarla, edita el evento y ejecuta <code>preview_newsletter.py --forzar --evento ${id}</code>`);
+      `Para regenerarla, edita el evento y ejecuta <code>preview_newsletter.py --forzar --evento ${escHtml(id)}</code>`);
   }
 
   // APROBAR — programar el envío (no enviar ahora)
@@ -113,7 +141,7 @@ export async function onRequestGet(context) {
   const fechaEventoEs = fechaEvento.toLocaleDateString("es-ES", { day: "numeric", month: "long" });
 
   return page("Newsletter aprobada ✓", "📅",
-    `La newsletter de <strong>${row.nombre}</strong> se enviará automáticamente a los suscriptores el <strong>${fechaEnvioEs}</strong>, ${diasPrevios} días antes del evento (${fechaEventoEs}).`,
+    `La newsletter de <strong>${escHtml(row.nombre)}</strong> se enviará automáticamente a los suscriptores el <strong>${fechaEnvioEs}</strong>, ${diasPrevios} días antes del evento (${fechaEventoEs}).`,
     "#22C55E",
     `El agente IA se encarga del envío. No necesitas hacer nada más.`);
 }

@@ -47,6 +47,9 @@ function Pct({ val, total }: { val: number; total: number }) {
   );
 }
 
+// El token va en la cabecera, nunca en la URL (se quedaba en logs y en el historial)
+const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+
 export default function Dashboard() {
   const [pass, setPass] = useState("");
   const [token, setToken] = useState("");
@@ -64,7 +67,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (!token) return;
     const interval = setInterval(async () => {
-      const res = await fetch(`/api/admin/stats?token=${encodeURIComponent(tokenRef.current)}`);
+      const res = await fetch("/api/admin/stats", { headers: auth(tokenRef.current) });
       if (res.ok) { setStats(await res.json()); setLastUpdate(new Date()); }
     }, 30000);
     return () => clearInterval(interval);
@@ -72,9 +75,9 @@ export default function Dashboard() {
 
   async function accionarEvento(id: number, accion: "aprobar" | "rechazar") {
     setAccionandoEvento(id);
-    await fetch(`/api/admin/evento?token=${encodeURIComponent(token)}`, {
+    await fetch("/api/admin/evento", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...auth(token) },
       body: JSON.stringify({ id, accion }),
     });
     await refresh();
@@ -83,9 +86,9 @@ export default function Dashboard() {
 
   async function gestionarEmailPersonal(localId: string, accion: "aprobar" | "descartar") {
     setAccionandoEmail(localId);
-    await fetch(`/api/admin/email-personal?token=${encodeURIComponent(token)}`, {
+    await fetch("/api/admin/email-personal", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...auth(token) },
       body: JSON.stringify({ local_id: localId, accion }),
     });
     await refresh();
@@ -94,9 +97,9 @@ export default function Dashboard() {
 
   async function accionarSolicitud(id: number, accion: "aceptar" | "descartar") {
     setAccionando(id);
-    await fetch(`/api/admin/solicitud?token=${encodeURIComponent(token)}`, {
+    await fetch("/api/admin/solicitud", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...auth(token) },
       body: JSON.stringify({ id, accion }),
     });
     await refresh();
@@ -107,7 +110,7 @@ export default function Dashboard() {
     e.preventDefault();
     setLoading(true);
     setError("");
-    const res = await fetch(`/api/admin/stats?token=${encodeURIComponent(pass)}`);
+    const res = await fetch("/api/admin/stats", { headers: auth(pass) });
     if (!res.ok) { setError("Contraseña incorrecta"); setLoading(false); return; }
     setStats(await res.json());
     setToken(pass);
@@ -115,7 +118,7 @@ export default function Dashboard() {
   }
 
   async function refresh() {
-    const res = await fetch(`/api/admin/stats?token=${encodeURIComponent(token)}`);
+    const res = await fetch("/api/admin/stats", { headers: auth(token) });
     if (res.ok) { setStats(await res.json()); setLastUpdate(new Date()); }
   }
 

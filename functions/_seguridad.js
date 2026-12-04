@@ -33,16 +33,20 @@ export function listmonkTexto(s) {
   return String(s ?? "").replace(/'/g, "''");
 }
 
+// Además de `success`, el token tiene que haberse resuelto en nuestra web: un token
+// de otro sitio con la misma clave pública no vale.
+const HOSTS_TURNSTILE = /^(www\.)?tresycuarto\.com$|(^|\.)tresycuarto\.pages\.dev$/;
 export async function verifyTurnstile(token, secret, ip) {
-  const body = new URLSearchParams({ secret, response: token || "", remoteip: ip || "" });
+  if (!secret || !token) return false;
+  const body = new URLSearchParams({ secret, response: token, remoteip: ip || "" });
   const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
   const data = await res.json().catch(() => ({}));
-  return data.success === true;
+  return data.success === true && HOSTS_TURNSTILE.test(String(data.hostname || ""));
 }
 
-// Devuelve una Response 403 si el captcha falla, o null si pasa (o si no hay secreto).
+// Devuelve una Response 403 si el captcha falla, o null si pasa. Sin TURNSTILE_SECRET
+// ya NO deja pasar (antes, si faltaba el secreto, no se comprobaba nada).
 export async function exigirTurnstile(env, request, token) {
-  if (!env.TURNSTILE_SECRET) return null;
   const ip = request.headers.get("CF-Connecting-IP") || "";
   if (await verifyTurnstile(token, env.TURNSTILE_SECRET, ip)) return null;
   return Response.json({ error: "Verificación fallida, inténtalo de nuevo" }, { status: 403 });
@@ -172,3 +176,35 @@ export const CABECERAS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "geolocation=(self), camera=(), microphone=(), payment=()",
 };
+
+// Token en la cabecera Authorization ("Bearer …"), nunca en la URL: en la URL se queda
+// en logs, historial del navegador y cabecera Referer.
+export function tokenBearer(request) {
+  const h = request.headers.get("Authorization") || "";
+  return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+}
+
+// Firma de un enlace de acción mandado por correo (p. ej. rechazar un evento): sirve solo
+// para esa acción y ese id, así el correo ya no lleva el ADMIN_TOKEN.
+// scripts/scraper_eventos.py calcula la misma: HMAC-SHA256(ADMIN_TOKEN, "<accion>:<id>"), 32 hex.
+export async function firmaAccion(env, accion, id) {
+  const clave = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(env.ADMIN_TOKEN || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", clave, new TextEncoder().encode(`${accion}:${id}`));
+  return Array.from(new Uint8Array(sig)).slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const escHtml = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+// Tipo real de un fichero subido, por sus primeros bytes. El tipo que manda el navegador
+// lo elige quien sube: se podía subir cualquier cosa diciendo «image/png».
+export function tipoReal(buf) {
+  const b = new Uint8Array(buf.slice(0, 12));
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+      b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return "application/pdf";
+  return null;
+}

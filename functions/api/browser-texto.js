@@ -3,7 +3,7 @@
  * (Browser Run). Lo usa scripts/scraper_eventos.py para las agendas que bloquean al
  * scraper (403, certificados rotos) o que cargan los eventos con JavaScript.
  *
- * GET /api/browser-texto?url=https://agenda.example.es/&token=<BROWSER_TOKEN>
+ * GET /api/browser-texto?url=https://agenda.example.es/  (cabecera Authorization: Bearer <BROWSER_TOKEN>)
  *
  * Devuelve JSON: { ok, url, titulo, texto, ms }  (texto recortado a 20.000 caracteres)
  *
@@ -12,6 +12,7 @@
  */
 
 import puppeteer from "@cloudflare/puppeteer";
+import { tokenBearer, igualSeguro } from "../_seguridad.js";
 
 const PAGE_TIMEOUT = 25000;
 const MAX_TEXTO = 20000;
@@ -20,8 +21,8 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
 
-  const token = url.searchParams.get("token");
-  if (!env.BROWSER_TOKEN || token !== env.BROWSER_TOKEN) {
+  const token = tokenBearer(request);   // cabecera Authorization, no ?token=
+  if (!env.BROWSER_TOKEN || !igualSeguro(token, env.BROWSER_TOKEN)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

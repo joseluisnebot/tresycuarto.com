@@ -111,7 +111,8 @@ def extraer_datos_web(url):
     """Llama al Worker para extraer datos de la URL del local."""
     r = requests.get(
         f"{WORKER_URL}/api/browser-extract",
-        params={"url": url, "token": WORKER_TOKEN},
+        params={"url": url},
+        headers={"Authorization": f"Bearer {WORKER_TOKEN}"},   # el token nunca en la URL
         timeout=TIMEOUT_WORKER,
     )
     r.raise_for_status()

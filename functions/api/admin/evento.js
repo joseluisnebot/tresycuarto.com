@@ -1,4 +1,4 @@
-import { exigirAdmin } from "../../_seguridad.js";
+import { exigirAdmin, tokenBearer } from "../../_seguridad.js";
 
 /**
  * POST /api/admin/evento?token=X
@@ -9,7 +9,7 @@ import { exigirAdmin } from "../../_seguridad.js";
 export async function onRequestPost(context) {
   const { env, request } = context;
 
-  const token = new URL(request.url).searchParams.get("token");
+  const token = tokenBearer(request);   // cabecera, no ?token= (se quedaba en logs)
   const denegado = await exigirAdmin(env, request, token);
   if (denegado) return denegado;
 

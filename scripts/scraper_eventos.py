@@ -9,7 +9,7 @@ Uso:
   python3 scraper_eventos.py --dry-run        # no inserta en D1
 """
 import os
-import json, urllib.request, urllib.parse, os, sys, argparse, hashlib, time, re
+import json, urllib.request, urllib.parse, os, sys, argparse, hashlib, hmac, time, re
 from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 
@@ -498,8 +498,9 @@ def fetch_navegador(url):
         print(f"  [navegador] tope del mes alcanzado ({gasto[mes] // 60000} min)")
         return None
     req = urllib.request.Request(
-        f"{BROWSER_URL}?{urllib.parse.urlencode({'url': url, 'token': BROWSER_TOKEN})}",
-        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) scraper-tresycuarto"})
+        f"{BROWSER_URL}?{urllib.parse.urlencode({'url': url})}",
+        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) scraper-tresycuarto",
+                 "Authorization": f"Bearer {BROWSER_TOKEN}"})   # el token nunca en la URL
     try:
         with urllib.request.urlopen(req, timeout=70) as r:
             res = json.loads(r.read())
@@ -1201,7 +1202,10 @@ def enviar_alerta_revision(eventos):
     fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
     filas = ""
     for ev in eventos:
-        rechazar_url = f"https://tresycuarto.com/api/eventos/rechazar?id={ev['id']}&token={urllib.parse.quote(ADMIN_TOKEN)}"
+        # Firma solo de esta acción y este evento (igual que firmaAccion en functions/_seguridad.js):
+        # el correo ya no lleva el ADMIN_TOKEN, y la web pide confirmar con un botón.
+        firma = hmac.new(ADMIN_TOKEN.encode(), f"rechazar:{ev['id']}".encode(), hashlib.sha256).hexdigest()[:32]
+        rechazar_url = f"https://tresycuarto.com/api/eventos/rechazar?{urllib.parse.urlencode({'id': ev['id'], 'firma': firma})}"
         filas += f"""<tr>
           <td style="padding:10px 12px;border-bottom:1px solid #E7E5E4;">
             <strong>{ev['nombre']}</strong><br>

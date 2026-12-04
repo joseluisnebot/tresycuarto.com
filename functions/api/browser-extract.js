@@ -1,7 +1,7 @@
 /**
  * browser-extract.js — Extrae datos de la web de un local usando Browser Rendering.
  *
- * GET /api/browser-extract?url=https://mibar.com&token=<BROWSER_TOKEN>
+ * GET /api/browser-extract?url=https://mibar.com  (cabecera Authorization: Bearer <BROWSER_TOKEN>)
  *
  * Devuelve JSON: { ok, telefono, horario, descripcion, photo_url, instagram, web }
  *
@@ -11,6 +11,7 @@
 // @cloudflare/puppeteer es un módulo nativo del runtime de Cloudflare Workers
 // No se instala como npm package — se resuelve en runtime
 import puppeteer from "@cloudflare/puppeteer";
+import { tokenBearer, igualSeguro } from "../_seguridad.js";
 
 const PAGE_TIMEOUT = 15000;
 
@@ -24,8 +25,8 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
 
-  const token = url.searchParams.get("token");
-  if (!env.BROWSER_TOKEN || token !== env.BROWSER_TOKEN) {
+  const token = tokenBearer(request);   // cabecera Authorization, no ?token=
+  if (!env.BROWSER_TOKEN || !igualSeguro(token, env.BROWSER_TOKEN)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
