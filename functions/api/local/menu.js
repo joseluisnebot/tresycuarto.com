@@ -1,4 +1,4 @@
-import { PENDIENTE, respuestaPendiente } from "../../_seguridad.js";
+import { PENDIENTE, respuestaPendiente, tipoReal } from "../../_seguridad.js";
 
 async function getAuthUser(env, request) {
   const token = (request.headers.get("Authorization") || "").replace("Bearer ", "");
@@ -50,10 +50,16 @@ export async function onRequestPost(context) {
   if (!allowed.includes(file.type)) {
     return Response.json({ error: "Solo se aceptan PDF, JPG, PNG o WebP" }, { status: 400 });
   }
+  // El tipo se decide por los bytes reales, no por lo que declare el navegador
+  const datos = await file.arrayBuffer();
+  const tipo = tipoReal(datos);
+  if (!tipo || !allowed.includes(tipo)) {
+    return Response.json({ error: "Solo se aceptan PDF, JPG, PNG o WebP" }, { status: 400 });
+  }
 
-  const ext = file.type === "application/pdf" ? "pdf"
-    : file.type === "image/png" ? "png"
-    : file.type === "image/webp" ? "webp"
+  const ext = tipo === "application/pdf" ? "pdf"
+    : tipo === "image/png" ? "png"
+    : tipo === "image/webp" ? "webp"
     : "jpg";
 
   const folder = user.slug || user.local_id;
@@ -69,8 +75,8 @@ export async function onRequestPost(context) {
     }
   }
 
-  await env.MEDIA.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000" },
+  await env.MEDIA.put(key, datos, {
+    httpMetadata: { contentType: tipo, cacheControl: "public, max-age=31536000" },
   });
 
   const url = `https://media.tresycuarto.com/${key}`;

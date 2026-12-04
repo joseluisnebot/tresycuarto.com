@@ -1,8 +1,13 @@
+import { igualSeguro } from "../../_seguridad.js";
+
 async function verifyStripeSignature(rawBody, sigHeader, secret) {
   const parts = sigHeader.split(",");
   const timestamp = parts.find(p => p.startsWith("t="))?.slice(2);
   const signatures = parts.filter(p => p.startsWith("v1=")).map(p => p.slice(3));
-  if (!timestamp || !signatures.length) return false;
+  if (!timestamp || !signatures.length || !secret) return false;
+  // Tolerancia de 5 minutos, como la librería oficial: sin ella un evento capturado se
+  // podía reenviar cuando se quisiera.
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
 
   const signedPayload = `${timestamp}.${rawBody}`;
   const enc = new TextEncoder();
@@ -11,7 +16,7 @@ async function verifyStripeSignature(rawBody, sigHeader, secret) {
   );
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(signedPayload));
   const expected = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
-  return signatures.some(s => s === expected);
+  return signatures.some(s => igualSeguro(s, expected));
 }
 
 export async function onRequestPost({ request, env }) {

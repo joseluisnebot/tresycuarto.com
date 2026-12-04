@@ -1,4 +1,4 @@
-import { PENDIENTE, respuestaPendiente } from "../../_seguridad.js";
+import { PENDIENTE, respuestaPendiente, tipoReal } from "../../_seguridad.js";
 
 async function getAuthUser(env, request) {
   const token = (request.headers.get("Authorization") || "").replace("Bearer ", "");
@@ -62,6 +62,12 @@ export async function onRequestPost(context) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     return Response.json({ error: "Solo se aceptan JPG, PNG o WebP" }, { status: 400 });
   }
+  // El tipo se decide por los bytes reales, no por lo que declare el navegador
+  const datos = await file.arrayBuffer();
+  const mime = tipoReal(datos);
+  if (!mime || !["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+    return Response.json({ error: "Solo se aceptan JPG, PNG o WebP" }, { status: 400 });
+  }
 
   // Plan check para galería (perfil de foto siempre libre)
   if (tipo === "galeria" && !isPlanActive(user)) {
@@ -75,12 +81,12 @@ export async function onRequestPost(context) {
     if (fotosActuales.length >= 6) return Response.json({ error: "Máximo 6 fotos en la galería" }, { status: 400 });
   }
 
-  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
   const folder = user.slug || user.local_id;
   const key = `${folder}/${tipo === "perfil" ? "perfil" : `galeria_${Date.now()}`}.${ext}`;
 
-  await env.MEDIA.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000" },
+  await env.MEDIA.put(key, datos, {
+    httpMetadata: { contentType: mime, cacheControl: "public, max-age=31536000" },
   });
 
   const url = `https://media.tresycuarto.com/${key}`;
