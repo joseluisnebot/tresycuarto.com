@@ -1,5 +1,5 @@
 import { tipoPagina } from "../m.js";
-import { verifyTurnstile, emailValido, listmonkTexto, superaLimite, demasiados, ip } from "../../_seguridad.js";
+import { exigirTurnstile, emailValido, listmonkTexto, superaLimite, demasiados, ip } from "../../_seguridad.js";
 import RUTAS from "../../../data/rutas.json";
 const LISTMONK_URL = "https://listmonk.tresycuarto.com";
 const LISTMONK_LIST_ID = 3;
@@ -18,11 +18,8 @@ export async function onRequestPost(context) {
   const email = typeof body.email === "string" ? body.email.toLowerCase().trim() : "";
   if (await superaLimite(env, `subscribe-ip:${ip(request)}`, 10, 3600)) return demasiados();
 
-  if (env.TURNSTILE_SECRET) {
-    const ip = request.headers.get("CF-Connecting-IP") || "";
-    const ok = await verifyTurnstile(cf_token || "", env.TURNSTILE_SECRET, ip);
-    if (!ok) return Response.json({ error: "Verificación fallida, inténtalo de nuevo" }, { status: 403 });
-  }
+  const fallo = await exigirTurnstile(env, request, cf_token);
+  if (fallo) return fallo;
   // proximamente=true cuando la ciudad no tiene datos aún
   const proximamente = body.proximamente === true;
   const listaCiudades = (Array.isArray(ciudades) && ciudades.length ? ciudades : ciudad ? [ciudad] : [])

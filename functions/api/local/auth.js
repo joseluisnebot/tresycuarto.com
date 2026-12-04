@@ -1,4 +1,8 @@
-import { pareceAdulto, exigirTurnstile, superaLimite, demasiados, ip, PENDIENTE } from "../../_seguridad.js";
+import { pareceAdulto, exigirTurnstile, superaLimite, demasiados, ip, PENDIENTE, igualSeguro, emailValido } from "../../_seguridad.js";
+
+// Mismo texto para cualquier problema con el correo al registrarse: «este email ya tiene
+// cuenta» servía para averiguar quién es propietario en tresycuarto.
+const YA_EXISTE = "No hemos podido crear la cuenta con ese email. Si ya tienes una, entra o recupera tu contraseña.";
 
 // Hash password con PBKDF2 (Web Crypto — disponible en CF Workers)
 async function hashPassword(password, salt) {
@@ -175,7 +179,10 @@ export async function onRequestPost(context) {
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: "JSON inválido" }, { status: 400 }); }
 
-  const { action, email, password, local_id, cf_token } = body;
+  const { action, password, local_id, cf_token } = body;
+  // Correo siempre en minúsculas: antes el registro lo guardaba tal cual y la recuperación
+  // de contraseña lo buscaba en minúsculas, así que con mayúsculas no se podía recuperar.
+  const email = typeof body.email === "string" ? body.email.toLowerCase().trim() : body.email;
 
   // Límite de intentos por IP (y por correo en el login). Sin esto se podían probar
   // contraseñas sin fin y automatizar altas y reclamaciones.
@@ -200,9 +207,11 @@ export async function onRequestPost(context) {
     if (!action || !email || !password) {
       return Response.json({ error: "Faltan campos" }, { status: 400 });
     }
-    if (password.length < 8) {
+    if (typeof password !== "string" || password.length < 8) {
       return Response.json({ error: "La contraseña debe tener al menos 8 caracteres" }, { status: 400 });
     }
+    if (password.length > 200) return Response.json({ error: "Contraseña demasiado larga" }, { status: 400 });
+    if (action !== "login" && !emailValido(email)) return Response.json({ error: "Email no válido" }, { status: 400 });
   }
 
   // --- REGISTER ---
@@ -220,7 +229,7 @@ export async function onRequestPost(context) {
 
     // Verificar email único
     const { results: emailExists } = await env.DB.prepare("SELECT id FROM usuarios WHERE email = ?").bind(email).all();
-    if (emailExists.length) return Response.json({ error: "Este email ya tiene una cuenta" }, { status: 409 });
+    if (emailExists.length) return Response.json({ error: YA_EXISTE }, { status: 409 });
 
     const salt = randomHex(16);
     const passwordHash = await hashPassword(password, salt);
@@ -269,7 +278,7 @@ export async function onRequestPost(context) {
 
     // Verificar email único
     const { results: emailExists } = await env.DB.prepare("SELECT id FROM usuarios WHERE email = ?").bind(email).all();
-    if (emailExists.length) return Response.json({ error: "Este email ya tiene una cuenta" }, { status: 409 });
+    if (emailExists.length) return Response.json({ error: YA_EXISTE }, { status: 409 });
 
     const newLocalId = `b2b_${randomHex(8)}`;
     const salt = randomHex(16);
@@ -308,11 +317,11 @@ export async function onRequestPost(context) {
   // --- LOGIN ---
   if (action === "login") {
     const { results } = await env.DB.prepare("SELECT * FROM usuarios WHERE email = ?").bind(email).all();
-    if (!results.length) return Response.json({ error: "Email o contraseña incorrectos" }, { status: 401 });
-
+    // Se calcula el hash aunque el correo no exista: si no, la respuesta tardaba mucho
+    // menos y delataba qué correos tienen cuenta.
     const user = results[0];
-    const hash = await hashPassword(password, user.salt);
-    if (hash !== user.password_hash) return Response.json({ error: "Email o contraseña incorrectos" }, { status: 401 });
+    const hash = await hashPassword(String(password), user ? user.salt : "sin-cuenta-00000000");
+    if (!user || !igualSeguro(hash, user.password_hash)) return Response.json({ error: "Email o contraseña incorrectos" }, { status: 401 });
 
     const sessionToken = randomHex(32);
     const expires = sessionExpires();

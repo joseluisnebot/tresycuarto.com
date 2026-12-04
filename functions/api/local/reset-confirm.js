@@ -23,7 +23,9 @@ export async function onRequestPost(context) {
   const { token, password } = body;
 
   if (!token || !password) return Response.json({ error: "Faltan campos" }, { status: 400 });
-  if (password.length < 8) return Response.json({ error: "La contraseña debe tener al menos 8 caracteres" }, { status: 400 });
+  if (typeof password !== "string" || password.length < 8) return Response.json({ error: "La contraseña debe tener al menos 8 caracteres" }, { status: 400 });
+  if (password.length > 200) return Response.json({ error: "Contraseña demasiado larga" }, { status: 400 });
+  if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) return Response.json({ error: "El enlace no es válido o ha expirado" }, { status: 400 });
 
   const now = new Date().toISOString();
   const { results } = await env.DB.prepare(

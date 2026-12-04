@@ -1,12 +1,4 @@
-async function verifyTurnstile(token, secret, ip) {
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `secret=${secret}&response=${token}&remoteip=${ip}`,
-  });
-  const data = await res.json();
-  return data.success === true;
-}
+import { exigirTurnstile, superaLimite, demasiados, ip } from "../../_seguridad.js";
 
 function randomHex(n = 32) {
   const arr = new Uint8Array(n);
@@ -23,12 +15,10 @@ export async function onRequestPost(context) {
   const { email, cf_token } = body;
   if (!email) return Response.json({ error: "Falta el email" }, { status: 400 });
 
-  // Verificar Turnstile
-  if (env.TURNSTILE_SECRET) {
-    const ip = request.headers.get("CF-Connecting-IP") || "";
-    const ok = await verifyTurnstile(cf_token || "", env.TURNSTILE_SECRET, ip);
-    if (!ok) return Response.json({ error: "Verificación fallida, inténtalo de nuevo" }, { status: 403 });
-  }
+  if (typeof email !== "string") return Response.json({ error: "Falta el email" }, { status: 400 });
+  if (await superaLimite(env, `reset-ip:${ip(request)}`, 5, 3600)) return demasiados();
+  const fallo = await exigirTurnstile(env, request, cf_token);
+  if (fallo) return fallo;
 
   // Buscar cuenta — respuesta idéntica tanto si existe como si no (evita enumeración)
   const { results } = await env.DB.prepare("SELECT id, email FROM usuarios WHERE email = ?").bind(email.toLowerCase().trim()).all();
