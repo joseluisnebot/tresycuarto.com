@@ -1,17 +1,8 @@
 import { tipoPagina } from "../m.js";
+import { verifyTurnstile, emailValido, listmonkTexto, superaLimite, demasiados, ip } from "../../_seguridad.js";
 import RUTAS from "../../../data/rutas.json";
 const LISTMONK_URL = "https://listmonk.tresycuarto.com";
 const LISTMONK_LIST_ID = 3;
-
-async function verifyTurnstile(token, secret, ip) {
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `secret=${secret}&response=${token}&remoteip=${ip}`,
-  });
-  const data = await res.json();
-  return data.success === true;
-}
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -23,7 +14,9 @@ export async function onRequestPost(context) {
     return Response.json({ error: "JSON inválido" }, { status: 400 });
   }
 
-  const { email, ciudad, ciudades, cf_token } = body;
+  const { ciudad, ciudades, cf_token } = body;
+  const email = typeof body.email === "string" ? body.email.toLowerCase().trim() : "";
+  if (await superaLimite(env, `subscribe-ip:${ip(request)}`, 10, 3600)) return demasiados();
 
   if (env.TURNSTILE_SECRET) {
     const ip = request.headers.get("CF-Connecting-IP") || "";
@@ -32,10 +25,13 @@ export async function onRequestPost(context) {
   }
   // proximamente=true cuando la ciudad no tiene datos aún
   const proximamente = body.proximamente === true;
-  const listaCiudades = ciudades?.length ? ciudades : ciudad ? [ciudad] : [];
+  const listaCiudades = (Array.isArray(ciudades) && ciudades.length ? ciudades : ciudad ? [ciudad] : [])
+    .filter(c => typeof c === "string" && c.length <= 60).slice(0, 20);
   if (!email || listaCiudades.length === 0) {
     return Response.json({ error: "Faltan campos" }, { status: 400 });
   }
+  // Formato estricto: el correo acaba dentro de una consulta SQL de Listmonk
+  if (!emailValido(email)) return Response.json({ error: "Email no válido" }, { status: 400 });
 
   const user = env.LISTMONK_API_USER;
   const pass = env.LISTMONK_API_PASS;
@@ -75,13 +71,15 @@ export async function onRequestPost(context) {
   // Si ya existía (409), actualizar sus ciudades (reemplazar, no añadir)
   if (res.status === 409) {
     const existing = await fetch(
-      `${LISTMONK_URL}/api/subscribers?query=${encodeURIComponent(`subscribers.email='${email}'`)}&per_page=1`,
+      `${LISTMONK_URL}/api/subscribers?query=${encodeURIComponent(`subscribers.email='${listmonkTexto(email)}'`)}&per_page=1`,
       { headers: { Authorization: `Basic ${auth}`, ...cfAccessHeaders } }
     ).then(r => r.json());
     const sub = existing?.data?.results?.[0];
-    if (sub) {
-      // replace=true → reemplaza ciudades; sin replace → añade (para nuevas suscripciones desde ciudad)
-      const replace = body.replace === true;
+    // Solo si es exactamente ese correo. Y nunca se QUITAN ciudades desde aquí: sin
+    // autenticar, `replace` permitía cambiarle las ciudades a cualquier suscriptor
+    // conociendo su correo (revisión 04/12/2026). Para quitarlas, el enlace de baja.
+    if (sub && String(sub.email).toLowerCase() === email) {
+      const replace = false;
       const oldCiudades = sub.attribs?.ciudades || (sub.attribs?.ciudad ? [sub.attribs.ciudad] : []);
       const newCiudades = replace ? listaCiudades : [...new Set([...oldCiudades, ...listaCiudades])];
       await fetch(`${LISTMONK_URL}/api/subscribers/${sub.id}`, {
@@ -111,7 +109,7 @@ export async function onRequestPost(context) {
       } else if (existing_d1.ciudad) {
         ciudadesActuales = [existing_d1.ciudad];
       }
-      const replace = body.replace === true;
+      const replace = false;   // ver arriba: sin autenticar no se quitan ciudades
       const newCiudades = replace ? listaCiudades : [...new Set([...ciudadesActuales, ...listaCiudades])];
       await env.DB.prepare(
         "UPDATE leads_app SET ciudades=?, ciudad=? WHERE email=?"

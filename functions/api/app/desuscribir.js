@@ -1,3 +1,5 @@
+import { listmonkTexto, igualSeguro, firmaSuscriptor } from "../../_seguridad.js";
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Content-Type": "application/json",
@@ -24,8 +26,10 @@ async function listmonkRequest(method, path, body, env) {
 }
 
 async function syncListmonk(email, ciudades, env) {
-  const search = await listmonkRequest("GET", `/api/subscribers?query=email%3D'${encodeURIComponent(email)}'&per_page=1`, null, env);
-  const existing = search?.data?.results?.[0];
+  const search = await listmonkRequest("GET", `/api/subscribers?query=${encodeURIComponent(`email='${listmonkTexto(email)}'`)}&per_page=1`, null, env);
+  // Solo si es exactamente ese correo (la búsqueda es SQL en Listmonk)
+  const encontrado = search?.data?.results?.[0];
+  const existing = encontrado && String(encontrado.email).toLowerCase() === email ? encontrado : null;
   if (!existing) return;
   const attribs = { ...(existing.attribs || {}), ciudades };
   await listmonkRequest("PUT", `/api/subscribers/${existing.id}`, {
@@ -35,9 +39,9 @@ async function syncListmonk(email, ciudades, env) {
 }
 
 export async function onRequestPost({ request, env, waitUntil }) {
-  let email, ciudad;
+  let email, ciudad, firma;
   try {
-    ({ email, ciudad } = await request.json());
+    ({ email, ciudad, firma } = await request.json());
   } catch {
     return Response.json({ error: "Datos inválidos" }, { status: 400, headers: CORS });
   }
@@ -46,7 +50,12 @@ export async function onRequestPost({ request, env, waitUntil }) {
     return Response.json({ error: "Email y ciudad requeridos" }, { status: 400, headers: CORS });
   }
 
-  email = email.toLowerCase().trim();
+  email = String(email).toLowerCase().trim();
+  // Sin la firma que devuelve /api/app/suscribir, cualquiera podía quitarle las ciudades
+  // a otro conociendo su correo. Para darse de baja sin la app: el enlace del correo.
+  if (!igualSeguro(firma, await firmaSuscriptor(env, email))) {
+    return Response.json({ error: "No autorizado" }, { status: 401, headers: CORS });
+  }
 
   const existing = await env.DB.prepare(
     "SELECT email, ciudades, ciudad FROM leads_app WHERE email=?"

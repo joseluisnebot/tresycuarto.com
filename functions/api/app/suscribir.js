@@ -1,3 +1,7 @@
+import { emailValido, listmonkTexto, superaLimite, ip, firmaSuscriptor } from "../../_seguridad.js";
+
+const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Content-Type": "application/json",
@@ -27,8 +31,10 @@ async function listmonkRequest(method, path, body, env) {
 
 async function syncListmonk(email, ciudades, env) {
   // Buscar suscriptor existente
-  const search = await listmonkRequest("GET", `/api/subscribers?query=email%3D'${encodeURIComponent(email)}'&per_page=1`, null, env);
-  const existing = search?.data?.results?.[0];
+  const search = await listmonkRequest("GET", `/api/subscribers?query=${encodeURIComponent(`email='${listmonkTexto(email)}'`)}&per_page=1`, null, env);
+  // Solo si es exactamente ese correo (la búsqueda es SQL en Listmonk)
+  const encontrado = search?.data?.results?.[0];
+  const existing = encontrado && String(encontrado.email).toLowerCase() === email ? encontrado : null;
 
   if (existing) {
     // Actualizar atributos manteniendo los existentes
@@ -42,7 +48,8 @@ async function syncListmonk(email, ciudades, env) {
     await listmonkRequest("POST", "/api/subscribers", {
       email, name: email.split("@")[0],
       lists: [LISTMONK_LIST], attribs: { ciudades }, status: "enabled",
-      preconfirm_subscriptions: true,
+      // Doble confirmación: la app no tiene captcha y cualquiera podía apuntar correos ajenos
+      preconfirm_subscriptions: false,
     }, env);
   }
 }
@@ -58,7 +65,7 @@ async function sendWelcome(email, ciudad, brevoKey) {
   <div style="font-size:1.4rem;font-weight:900;color:#1C1917;margin-bottom:24px">tres<span style="color:#FB923C">y</span>cuarto 🍊</div>
   <h1 style="font-size:1.3rem;font-weight:800;color:#1C1917;margin:0 0 12px">¡Bienvenido al tardeo!</h1>
   <p style="color:#57534E;line-height:1.6;margin:0 0 16px">
-    Ya eres parte de tresycuarto. Te avisaremos de los mejores planes${ciudad ? ` en <strong>${ciudad}</strong>` : ""} para que no te pierdas nada.
+    Ya eres parte de tresycuarto. Te avisaremos de los mejores planes${ciudad ? ` en <strong>${esc(ciudad)}</strong>` : ""} para que no te pierdas nada.
   </p>
   <a href="https://tresycuarto.com" style="display:inline-block;background:#FB923C;color:white;font-weight:700;padding:12px 24px;border-radius:12px;text-decoration:none">
     Ver locales →
@@ -81,8 +88,15 @@ export async function onRequestPost({ request, env, waitUntil }) {
     return Response.json({ error: "Datos inválidos" }, { status: 400, headers: CORS });
   }
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!emailValido(email)) {
     return Response.json({ error: "Email no válido" }, { status: 400, headers: CORS });
+  }
+  if (ciudad != null && (typeof ciudad !== "string" || ciudad.length > 60)) {
+    return Response.json({ error: "Ciudad no válida" }, { status: 400, headers: CORS });
+  }
+  // Sin captcha (es la app): límite por IP para que no sirva para mandar correos en masa
+  if (await superaLimite(env, `app-suscribir-ip:${ip(request)}`, 5, 3600)) {
+    return Response.json({ error: "Demasiados intentos. Espera un rato." }, { status: 429, headers: CORS });
   }
 
   email = email.toLowerCase().trim();
@@ -126,7 +140,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
     waitUntil(sendWelcome(email, ciudad, env.BREVO_API_KEY).catch(() => {}));
   }
 
-  return Response.json({ ok: true, ciudades: ciudadesActuales }, { headers: CORS });
+  // `firma`: la app la guarda y la presenta para consultar o quitar SUS ciudades
+  // (/api/app/usuario y /api/app/desuscribir ya no aceptan solo el correo).
+  return Response.json({ ok: true, ciudades: ciudadesActuales, firma: await firmaSuscriptor(env, email) }, { headers: CORS });
 }
 
 export async function onRequestOptions() {
