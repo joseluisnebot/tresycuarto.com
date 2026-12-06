@@ -18,10 +18,10 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 OLLAMA_URL    = "http://localhost:11434/api/generate"
-MODEL_ENRICH  = "mistral:7b"
+MODEL_ENRICH  = "qwen3.5:9b"
 
 def mejorar_descripcion(evento):
-    """Usa mistral:7b para generar una descripción atractiva del evento si es corta o genérica."""
+    """Usa qwen3.5:9b para generar una descripción atractiva del evento si es corta o genérica."""
     desc = (evento.get("descripcion") or "").strip()
     if len(desc) >= 80:
         return desc  # ya tiene descripción suficiente
@@ -42,12 +42,13 @@ def mejorar_descripcion(evento):
         "model": MODEL_ENRICH,
         "prompt": prompt,
         "stream": False,
+        "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
         "options": {"temperature": 0.5, "num_predict": 120}
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=90) as r:
             return json.loads(r.read()).get("response", "").strip()[:200]
     except Exception:
         return desc

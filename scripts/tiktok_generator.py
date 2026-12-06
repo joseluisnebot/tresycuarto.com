@@ -7,21 +7,22 @@ Uso: python3 tiktok_generator.py [--evento ID] [--todos] [--dias 90]
 import os
 import json, urllib.request, os, argparse, subprocess, tempfile, shutil, math
 OLLAMA_URL    = "http://localhost:11434/api/generate"
-MODEL_HASHTAG = "mistral:7b"
+MODEL_HASHTAG = "qwen3.5:9b"
 
 def generar_hashtags(evento):
-    """Genera hashtags relevantes para TikTok con mistral:7b."""
+    """Genera hashtags relevantes para TikTok con qwen3.5:9b."""
     prompt = (f"Genera 5 hashtags en español para TikTok sobre este evento. "
               f"Solo hashtags, sin explicaciones, separados por espacios. Sin #SemanaSanta si no es Semana Santa.\n"
               f"Evento: {evento['nombre']}, Ciudad: {evento['ciudad']}, Tipo: {evento['tipo']}")
     payload = json.dumps({
         "model": MODEL_HASHTAG, "prompt": prompt, "stream": False,
+        "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
         "options": {"temperature": 0.6, "num_predict": 60}
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=60) as r:
             tags = json.loads(r.read()).get("response","").strip()
             # Asegura que empiecen con #
             return " ".join(

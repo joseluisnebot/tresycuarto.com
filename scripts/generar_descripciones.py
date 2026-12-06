@@ -2,7 +2,7 @@
 """
 generar_descripciones.py — Genera descripciones para locales sin descripción usando Ollama local.
 
-Modelo: llama3.2:3b en localhost:11434 — gratis, sin límites, mismo modelo que Workers AI.
+Modelo: qwen3.5:4b en localhost:11434 — gratis, sin límites.
 
 Uso:
   python3 generar_descripciones.py                  # 500 locales (defecto)
@@ -34,7 +34,7 @@ D1_HEADERS = {"Authorization": f"Bearer {CF_TOKEN}", "Content-Type": "applicatio
 
 # Ollama local — gratis, sin límites
 OLLAMA_URL   = "http://localhost:11434/api/chat"
-OLLAMA_MODEL = "llama3.2:3b"
+OLLAMA_MODEL = "qwen3.5:4b"
 
 PAUSA_ENTRE_LLAMADAS = 0.5   # Ollama es local, no necesita tanta pausa
 LIMITE_DEFECTO       = 500   # sin límite de coste, podemos procesar más
@@ -118,6 +118,7 @@ def generar_descripcion(local):
             {"role": "user", "content": prompt},
         ],
         "options": {"temperature": 0.4, "num_predict": MAX_TOKENS_RESPUESTA},
+        "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
         "stream": False,
     }
     r = requests.post(OLLAMA_URL, json=payload, timeout=60)

@@ -24,8 +24,8 @@ DB_ID      = "458672aa-392f-4767-8d2b-926406628ba0"
 D1_URL     = f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/d1/database/{DB_ID}/query"
 OLLAMA_URL   = "http://localhost:11434/api/generate"
 OLLAMA_EMBED = "http://localhost:11434/api/embeddings"
-MODEL_EXTRACT = "qwen2.5-coder:7b"   # extracción JSON estructurado
-MODEL_ENRICH  = "mistral:7b"          # mejorar descripciones en español
+MODEL_EXTRACT = "qwen3.5:9b"   # extracción JSON estructurado
+MODEL_ENRICH  = "qwen3.5:9b"          # mejorar descripciones en español
 MODEL_EMBED   = "nomic-embed-text"    # embeddings para deduplicación
 
 HOY    = datetime.now().strftime("%Y-%m-%d")
@@ -573,6 +573,7 @@ TEXT:
         "model": MODEL_EXTRACT,
         "prompt": prompt,
         "stream": False,
+        "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
         "options": {"temperature": 0.1, "num_predict": 3000}
     }).encode()
 
@@ -631,7 +632,7 @@ def es_duplicado_semantico(nombre, ciudad, fecha, umbral=0.92):
 
 
 def enriquecer_descripcion(nombre, ciudad, tipo, fecha):
-    """Genera descripción en español con mistral:7b si el evento no tiene una."""
+    """Genera descripción en español con qwen3.5:9b si el evento no tiene una."""
     meses = ["enero","febrero","marzo","abril","mayo","junio","julio",
              "agosto","septiembre","octubre","noviembre","diciembre"]
     try:
@@ -647,12 +648,13 @@ def enriquecer_descripcion(nombre, ciudad, tipo, fecha):
         "model": MODEL_ENRICH,
         "prompt": prompt,
         "stream": False,
+        "think": False,   # ver MODEL_EXTRACT
         "options": {"temperature": 0.4, "num_predict": 80}
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=90) as r:
             resp = json.loads(r.read()).get("response","").strip()
             return resp[:150]
     except Exception:
@@ -916,7 +918,7 @@ def insertar_evento(ev, dry_run=False):
     else:
         hora = None
 
-    # Si la descripción está vacía o es muy corta, la genera mistral:7b
+    # Si la descripción está vacía o es muy corta, la genera qwen3.5:9b
     if len(desc) < 20:
         desc = enriquecer_descripcion(ev["nombre"], ev["ciudad"], tipo, ev["fecha"])
     desc = desc[:200]

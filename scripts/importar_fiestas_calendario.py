@@ -7,7 +7,7 @@ Fuentes:
   2. API datos.gob.es calendario laboral (fiestas oficiales por municipio)
   3. Cálculo automático de fechas móviles (Semana Santa, Carnaval, etc.)
 
-El texto descriptivo lo genera Ollama local (llama3.2:3b o mistral:7b).
+El texto descriptivo lo genera Ollama local (qwen3.5:4b).
 Usa la misma infraestructura que scraper_eventos.py (insertar_evento, etc.)
 
 Uso:
@@ -26,7 +26,7 @@ CF_ACCOUNT = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "0c4d9c91bb0f3a4c905545ecc1
 CF_TOKEN   = os.environ.get("CLOUDFLARE_API_TOKEN", "")
 DB_ID      = "458672aa-392f-4767-8d2b-926406628ba0"
 OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODEL = "llama3.2:3b"
+OLLAMA_MODEL = "qwen3.5:4b"
 
 if not CF_TOKEN:
     raise SystemExit("ERROR: CLOUDFLARE_API_TOKEN no definido")
@@ -669,12 +669,13 @@ def generar_descripcion(nombre, ciudad, tipo, fecha_str, descripcion_extra=""):
         "model": OLLAMA_MODEL,
         "prompt": prompt,
         "stream": False,
+        "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
         "options": {"temperature": 0.5, "num_predict": 100},
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=90) as r:
             resp = json.loads(r.read()).get("response", "").strip()
             # Limpiar prefijos comunes
             for p in ["Descripción:", "Aquí tienes", "Claro,"]:

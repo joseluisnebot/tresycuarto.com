@@ -11,7 +11,7 @@ Formato 9:16 (1080x1920):
 
 Filtrado de descripciones:
   1. Reglas rápidas: HTML, longitud, repetición, URLs
-  2. Ollama local (llama3.2) para casos ambiguos (80-200 chars)
+  2. Ollama local (qwen3.5:4b) para casos ambiguos (80-200 chars)
 
 Uso:
   python3 generar_reels_eventos.py               # eventos con fecha_envio = hoy
@@ -145,9 +145,10 @@ def descripcion_ollama(texto):
             f'Responde SOLO con SI o NO.\n\nDescripción: "{texto}"'
         )
         payload = json.dumps({
-            "model": "llama3.2:3b",
+            "model": "qwen3.5:4b",
             "prompt": prompt,
             "stream": False,
+            "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
             "options": {"temperature": 0, "num_predict": 5}
         }).encode()
         req = urllib.request.Request(
@@ -155,7 +156,7 @@ def descripcion_ollama(texto):
             data=payload, method="POST"
         )
         req.add_header("Content-Type", "application/json")
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=45) as r:
             resp = json.loads(r.read())
         respuesta = resp.get("response", "").strip().upper()
         return "SI" in respuesta or "SÍ" in respuesta

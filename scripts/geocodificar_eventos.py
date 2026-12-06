@@ -211,7 +211,7 @@ def run_forward(dry_run=False):
 
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODEL = "qwen2.5-coder:7b"
+OLLAMA_MODEL = "qwen3.5:9b"
 
 
 def ollama_extract_venue(nombre, ciudad, descripcion):
@@ -228,12 +228,13 @@ Lugar:"""
         "model": OLLAMA_MODEL,
         "prompt": prompt,
         "stream": False,
+        "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
         "options": {"temperature": 0, "num_predict": 30},
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=60) as r:
             resp = json.loads(r.read())
         venue = resp.get("response", "").strip().strip('"').strip("'")
         if not venue or venue.upper() == "NO" or len(venue) < 3:
