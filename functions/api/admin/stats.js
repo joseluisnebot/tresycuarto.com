@@ -127,36 +127,54 @@ export async function onRequestGet(context) {
     suscriptoresEstaSemana = listaSuscriptores.filter(s => s.fecha >= hace7dias).length;
   } catch {}
 
-  // Analytics Cloudflare
+  // Analytics Cloudflare.
+  // Dos consultas: el total por día (httpRequests1dGroups) y las VISITAS desde España
+  // (httpRequestsAdaptiveGroups). Antes las dos iban en una sola con `clientCountryName` dentro
+  // de httpRequests1dGroups, que Cloudflare ya no admite: fallaba la consulta entera y el
+  // `catch {}` lo tragaba en silencio (el panel enseñaba 0 visitas sin ningún aviso).
+  // `analiticaError` dice ahora qué responde Cloudflare (sin ningún secreto).
   let visitas = [];
   let visitasEspana = [];
   let visitantesEspanaSemana = 0;
+  let analiticaError = null;
   try {
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const gqlRes = await fetch("https://api.cloudflare.com/client/v4/graphql", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${env.CF_ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query: `{ viewer { zones(filter: { zoneTag: "${ZONE_ID}" }) {
-          total: httpRequests1dGroups(limit: 7, orderBy: [date_ASC], filter: { date_gt: "${since}" }) {
-            dimensions { date }
-            sum { pageViews }
-            uniq { uniques }
-          }
-          espana: httpRequests1dGroups(limit: 7, orderBy: [date_ASC], filter: { date_gt: "${since}", clientCountryName: "ES" }) {
-            dimensions { date }
-            sum { pageViews }
-            uniq { uniques }
-          }
-        } } }`
-      }),
-    });
-    const gqlData = await gqlRes.json();
-    const zone = gqlData.data?.viewer?.zones?.[0];
-    visitas = zone?.total || [];
-    visitasEspana = zone?.espana || [];
+    const gql = async (query) => {
+      const res = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${env.CF_ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.errors?.length) {
+        throw new Error(`HTTP ${res.status} ${(data.errors?.[0]?.message || data.errors?.[0]?.code || "").toString().slice(0, 160)}`);
+      }
+      return data.data?.viewer?.zones?.[0] || {};
+    };
+    const total = await gql(`{ viewer { zones(filter: { zoneTag: "${ZONE_ID}" }) {
+      total: httpRequests1dGroups(limit: 7, orderBy: [date_ASC], filter: { date_gt: "${since}" }) {
+        dimensions { date }
+        sum { pageViews }
+        uniq { uniques }
+      }
+    } } }`);
+    visitas = total.total || [];
+    const es = await gql(`{ viewer { zones(filter: { zoneTag: "${ZONE_ID}" }) {
+      espana: httpRequestsAdaptiveGroups(limit: 10, orderBy: [date_ASC], filter: { date_gt: "${since}", clientCountryName: "ES", requestSource: "eyeball" }) {
+        dimensions { date }
+        sum { visits }
+      }
+    } } }`);
+    // Misma forma que antes (el panel lee uniq.uniques), pero con VISITAS: la consulta ya no da únicos por país
+    visitasEspana = (es.espana || []).map(g => ({
+      dimensions: g.dimensions,
+      sum: { pageViews: g.sum.visits },
+      uniq: { uniques: g.sum.visits },
+    }));
     visitantesEspanaSemana = visitasEspana.reduce((s, v) => s + v.uniq.uniques, 0);
-  } catch {}
+  } catch (e) {
+    analiticaError = String(e?.message || e).slice(0, 200);
+  }
 
   const conversion = visitantesEspanaSemana > 0
     ? ((suscriptoresEstaSemana / visitantesEspanaSemana) * 100).toFixed(1)
@@ -179,6 +197,7 @@ export async function onRequestGet(context) {
     b2b,
     b2bLista: b2bListaRows,
     eventosPendientes,
+    analiticaError,
     emailsPersonales,
     reclamaciones,
     localesNuevos,

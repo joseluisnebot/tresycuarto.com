@@ -222,7 +222,7 @@ export default function Dashboard() {
           {[
             { label: "Suscriptores", value: stats.suscriptores, sub: `+${stats.suscriptoresEstaSemana} esta semana`, color: "#FB923C", bg: "#FEF0DC" },
             { label: "Locales en DB", value: stats.totalLocales.toLocaleString("es"), sub: `${stats.geocoder.con_dir.toLocaleString("es")} con dirección`, color: "#7C3AED", bg: "#EDE9FE" },
-            { label: "Visitas ES / semana", value: stats.visitantesEspanaSemana.toLocaleString("es"), sub: "visitantes únicos reales", color: "#0EA5E9", bg: "#E0F2FE" },
+            { label: "Visitas ES / semana", value: stats.visitantesEspanaSemana.toLocaleString("es"), sub: "visitas desde España", color: "#0EA5E9", bg: "#E0F2FE" },
             { label: "Conversión", value: stats.conversion ? `${stats.conversion}%` : "—", sub: "visitas ES → suscriptor", color: "#059669", bg: "#D1FAE5" },
             { label: "Solicitudes", value: stats.totalSolicitudes, sub: "pendientes de revisión", color: "#F59E0B", bg: "#FEF3C7" },
             { label: "Locales B2B", value: stats.b2b?.total ?? 0, sub: `+${stats.b2b?.esta_semana ?? 0} esta semana`, color: "#E1306C", bg: "#FCE7F3" },

@@ -47,6 +47,11 @@ export async function onRequestGet(context) {
   let visitasHoy = 0;
 
   try {
+    // httpRequestsAdaptiveGroups: httpRequests1dGroups ya no admite filtrar por ruta
+    // (`clientRequestPath`), así que esta consulta fallaba siempre y el panel del propietario
+    // enseñaba 0. Cuenta las VISITAS a su página (/slug, /slug/ y la antigua /l/slug); la
+    // forma de la respuesta no cambia (uniq.uniques = visitas).
+    const rutas = JSON.stringify([`/${slug}`, `/${slug}/`, bioUrl]);   // JSON.stringify: el slug nunca rompe la consulta
     const res = await fetch("https://api.cloudflare.com/client/v4/graphql", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
@@ -54,14 +59,13 @@ export async function onRequestGet(context) {
         query: `{
           viewer {
             zones(filter: { zoneTag: "${ZONE_ID}" }) {
-              httpRequests1dGroups(
-                limit: 30,
+              g: httpRequestsAdaptiveGroups(
+                limit: 40,
                 orderBy: [date_ASC],
-                filter: { date_gt: "${since}", clientRequestPath: "${bioUrl}" }
+                filter: { date_gt: "${since}", clientRequestPath_in: ${rutas}, requestSource: "eyeball" }
               ) {
                 dimensions { date }
-                sum { pageViews }
-                uniq { uniques }
+                sum { visits }
               }
             }
           }
@@ -69,7 +73,8 @@ export async function onRequestGet(context) {
       }),
     });
     const data = await res.json();
-    visitas = data.data?.viewer?.zones?.[0]?.httpRequests1dGroups || [];
+    const grupos = data.data?.viewer?.zones?.[0]?.g || [];
+    visitas = grupos.map(g => ({ dimensions: g.dimensions, sum: { pageViews: g.sum.visits }, uniq: { uniques: g.sum.visits } }));
     totalVisitas = visitas.reduce((s, v) => s + v.uniq.uniques, 0);
     const hoy = new Date().toISOString().slice(0, 10);
     visitasHoy = visitas.find(v => v.dimensions.date === hoy)?.uniq?.uniques || 0;

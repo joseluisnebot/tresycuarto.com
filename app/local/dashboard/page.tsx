@@ -1124,7 +1124,7 @@ export default function LocalDashboard() {
                   <div style={{ display: "flex", gap: "1rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
                     <div style={{ flex: 1, padding: "1rem", background: "#FEF0DC", borderRadius: "0.875rem", textAlign: "center" }}>
                       <div style={{ fontSize: "1.75rem", fontWeight: 900, color: "#FB923C" }}>{statsData.totalVisitas.toLocaleString("es")}</div>
-                      <div style={{ fontSize: "0.75rem", color: "#78716C", marginTop: "0.2rem" }}>visitantes únicos (30 días)</div>
+                      <div style={{ fontSize: "0.75rem", color: "#78716C", marginTop: "0.2rem" }}>visitas (30 días)</div>
                     </div>
                     <div style={{ flex: 1, padding: "1rem", background: "#EDE9FE", borderRadius: "0.875rem", textAlign: "center" }}>
                       <div style={{ fontSize: "1.75rem", fontWeight: 900, color: "#7C3AED" }}>{statsData.visitasHoy}</div>
