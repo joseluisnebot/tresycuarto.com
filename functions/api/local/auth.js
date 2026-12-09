@@ -85,16 +85,16 @@ async function notificarAltaAdmin(env, { email, nombre, ciudad, localId, slug, r
           <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#1C1917">
             <h2>${reclamacion ? "🔑 Alguien quiere gestionar una ficha existente" : "⏳ Local nuevo de un propietario, pendiente de aprobar"}</h2>
             <p>${reclamacion
-              ? "No puede editar nada (ni nombre, ni web, ni fotos, ni eventos) hasta que lo apruebes. Comprueba que es el dueño (p. ej. llamando al teléfono de la ficha) y díselo a Claude en la sesión «tresycuarto»."
-              : "No se publica (ni ficha, ni página, ni sitemap) hasta que lo apruebes: díselo a Claude en la sesión «tresycuarto»."}</p>
+              ? "No puede editar nada (ni nombre, ni web, ni fotos, ni eventos) hasta que lo apruebes. Comprueba que es el dueño (p. ej. llamando al teléfono de la ficha) y apruébalo o recházalo en el panel."
+              : "No se publica (ni ficha, ni página, ni sitemap) hasta que lo apruebes."}</p>
             <ul>
               <li><strong>Local:</strong> ${esc(nombre)} (${esc(ciudad)})</li>
               <li><strong>Email:</strong> ${esc(email)}</li>
               <li><strong>Local ID:</strong> ${esc(localId)}</li>
             </ul>
             <p>Slug reservado: ${esc(slug)}</p>
-            ${reclamacion ? `<p><a href="https://tresycuarto.com/dashboard/" style="display:inline-block;padding:0.7rem 1.4rem;background:#FB923C;color:#fff;font-weight:700;text-decoration:none;border-radius:0.6rem">Revisar en el panel →</a></p>
-            <p style="color:#78716C;font-size:0.85rem">En el panel, «Reclamaciones de fichas»: Aprobar o Rechazar (al dueño le llega un correo).</p>` : ""}
+            <p><a href="https://tresycuarto.com/dashboard/" style="display:inline-block;padding:0.7rem 1.4rem;background:#FB923C;color:#fff;font-weight:700;text-decoration:none;border-radius:0.6rem">Revisar en el panel →</a></p>
+            <p style="color:#78716C;font-size:0.85rem">En el panel, «${reclamacion ? "Reclamaciones de fichas" : "Locales nuevos pendientes"}»: Aprobar o Rechazar (al dueño le llega un correo).</p>
             <p style="color:#A8A29E;font-size:0.8rem">La cuenta queda sin verificar hasta que confirme su email.</p>
           </div>`,
       }),

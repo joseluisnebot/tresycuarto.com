@@ -1,4 +1,5 @@
 import { exigirAdmin, tokenBearer, escHtml } from "../../_seguridad.js";
+import { enviarCorreo, marco, boton } from "../../_correo.js";
 
 // POST /api/admin/reclamacion   (Authorization: Bearer <ADMIN_TOKEN>)
 // Body: { id, accion: "aprobar" | "rechazar" }   id = usuario_locales.id
@@ -13,32 +14,6 @@ import { exigirAdmin, tokenBearer, escHtml } from "../../_seguridad.js";
 // Solo actúa sobre vinculaciones que siguen 'pendiente': repetir la petición no reenvía
 // correos ni toca nada.
 
-async function enviarCorreo(env, { email, asunto, html }) {
-  if (!env.BREVO_API_KEY || !email) return false;
-  try {
-    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sender: { name: "tresycuarto", email: "hola@tresycuarto.com" },
-        to: [{ email }],
-        subject: asunto,
-        htmlContent: html,
-      }),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
-const marco = (cuerpo) => `
-  <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#1C1917;padding:2rem">
-    <p style="font-size:1.5rem;font-weight:800">tres<span style="color:#FB923C">y</span>cuarto</p>
-    ${cuerpo}
-    <p style="color:#A8A29E;font-size:0.8rem;margin-top:2rem">El equipo de tresycuarto ☀️</p>
-  </div>`;
-
 function correoAprobada(nombre, ciudad) {
   return {
     asunto: `✅ Ficha aprobada: ya puedes gestionar ${nombre} en tresycuarto`,
@@ -51,9 +26,7 @@ function correoAprobada(nombre, ciudad) {
       <li>🕐 Actualizar horarios y datos</li>
       <li>📅 Publicar eventos y promociones</li>
     </ul>
-    <a href="https://tresycuarto.com/local/login/" style="display:inline-block;padding:0.9rem 2rem;background:linear-gradient(135deg,#FB923C,#F59E0B);color:white;font-weight:700;text-decoration:none;border-radius:0.75rem;font-size:1rem">
-      Entrar a mi panel →
-    </a>`),
+    ${boton("https://tresycuarto.com/local/login/", "Entrar a mi panel →")}`),
   };
 }
 

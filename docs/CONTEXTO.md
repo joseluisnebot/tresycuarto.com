@@ -54,10 +54,14 @@ de otra web). La indexación de fichas aún usa el recuento bruto (`rating_count
 ## Flujo de propietario
 - **Locales nuevos creados por propietarios quedan `fuente='b2b_pendiente'`** (desde el
   27/11/2026, tras el spam de escorts del 25/11): no se publican en ficha, bio, subdominio,
-  sitemap, listados, app ni buscador. Aviso a joseluisnebot@mifsut.com. **Aprobar** (con OK
-  de JL): `UPDATE locales SET fuente='b2b' WHERE id='b2b_…'`. Spam: `fuente='spam'`.
-  El alta se rechaza si el nombre o los datos son de contenido para adultos (`ADULTO` en
-  `functions/api/local/auth.js`).
+  sitemap, listados, app ni buscador. Aviso «⏳ Local nuevo pendiente de aprobar» a
+  joseluisnebot@mifsut.com, con botón al panel. **Se aprueban o rechazan en `/dashboard` →
+  «Locales nuevos pendientes»** (desde el 09/12/2026; `POST /api/admin/local-nuevo`
+  `{id: locales.id, accion}`, mismo método que las reclamaciones): **Aprobar** = `fuente='b2b'`
+  + correo «tu local ya está publicado»; **Rechazar** = `fuente='spam'` (oculto en todas partes,
+  la fila se conserva como prueba) + se quita su vinculación de dueño + correo neutro. Solo actúa
+  sobre los `b2b_pendiente`. El alta se rechaza si el nombre o los datos son de contenido para
+  adultos (`pareceAdulto` en `functions/_seguridad.js`).
 - **Reclamar una ficha que ya existe tampoco se concede solo** (desde el 04/12/2026; antes
   cualquiera podía quedarse con la de cualquier bar): `usuario_locales.plan='pendiente'`, no
   puede editar nada (403 en perfil, fotos, carta, eventos, tema, checkout), sin bio ni
@@ -72,8 +76,6 @@ de otra web). La indexación de fichas aún usa el recuento bruto (`rating_count
   - **Rechazar:** borra la vinculación (la ficha queda libre) + correo neutro. La cuenta de
     usuario se conserva, para que ese correo no pueda reclamar en bucle.
   - Solo actúa sobre las que siguen `pendiente`: repetir la petición no reenvía correos.
-  - Los **locales nuevos** de propietario (`fuente='b2b_pendiente'`) siguen sin pantalla:
-    `UPDATE locales SET fuente='b2b' WHERE id='b2b_…'` (y `'spam'` para rechazar).
   - Lista a mano: `SELECT ul.id, u.email, l.nombre, l.ciudad FROM usuario_locales ul JOIN usuarios u ON u.id=ul.usuario_id JOIN locales l ON l.id=ul.local_id WHERE ul.plan='pendiente'`.
 - `/api/solicitud` (claim o local nuevo) ya no marca nada: solo manda el enlace de registro.
 - **`locales.slug` no se reescribe nunca** desde el panel ni al reclamar (es la URL indexada).

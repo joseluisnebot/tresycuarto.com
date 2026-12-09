@@ -11,6 +11,8 @@ type EmailPersonal = { id: string; nombre: string; ciudad: string; tipo: string;
 
 type Reclamacion = { id: number; created_at: string; email: string; verified: number; nombre: string | null; ciudad: string | null; direccion: string | null; telefono: string | null; web: string | null; instagram: string | null; slug: string | null };
 
+type LocalNuevo = { id: string; creado_en: string | null; nombre: string | null; tipo: string | null; ciudad: string | null; direccion: string | null; telefono: string | null; web: string | null; instagram: string | null; email: string | null; verified: number | null };
+
 type Stats = {
   suscriptores: number;
   suscriptoresEstaSemana: number;
@@ -30,6 +32,7 @@ type Stats = {
   eventosPendientes: EventoGeo[];
   emailsPersonales: EmailPersonal[];
   reclamaciones?: Reclamacion[];
+  localesNuevos?: LocalNuevo[];
 };
 
 const card: React.CSSProperties = {
@@ -63,6 +66,7 @@ export default function Dashboard() {
   const [accionandoEvento, setAccionandoEvento] = useState<number | null>(null);
   const [accionandoEmail, setAccionandoEmail] = useState<string | null>(null);
   const [accionandoRec, setAccionandoRec] = useState<number | null>(null);
+  const [accionandoLocal, setAccionandoLocal] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const tokenRef = useRef("");
 
@@ -127,6 +131,26 @@ export default function Dashboard() {
     } finally {
       await refresh();
       setAccionandoRec(null);
+    }
+  }
+
+  // Locales NUEVOS de propietario pendientes: aprobar (se publica) o rechazar (queda oculto). Correo al dueño.
+  async function resolverLocalNuevo(l: LocalNuevo, accion: "aprobar" | "rechazar") {
+    const que = accion === "aprobar" ? "APROBAR y PUBLICAR" : "RECHAZAR";
+    if (!window.confirm(`¿${que} «${l.nombre || "este local"}» (${l.ciudad || "?"})? Se enviará un correo a ${l.email || "su dueño"}.`)) return;
+    setAccionandoLocal(l.id);
+    try {
+      const res = await fetch("/api/admin/local-nuevo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...auth(token) },
+        body: JSON.stringify({ id: l.id, accion }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) window.alert(data.error || "No se ha podido completar la acción.");
+      else if (!data.correo_enviado) window.alert("Hecho, pero el correo al dueño NO se ha podido enviar: avísale tú.");
+    } finally {
+      await refresh();
+      setAccionandoLocal(null);
     }
   }
 
@@ -520,6 +544,42 @@ export default function Dashboard() {
                 <button onClick={() => resolverReclamacion(r, "rechazar")} disabled={accionandoRec === r.id}
                   style={{ padding: "0.4rem 1rem", borderRadius: "0.6rem", border: "none", cursor: "pointer", background: "#FEE2E2", color: "#DC2626", fontWeight: 700, fontSize: "0.8rem" }}>
                   {accionandoRec === r.id ? "..." : "✕ Rechazar"}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Locales nuevos de propietario pendientes de aprobar */}
+        <div style={card}>
+          <p style={{ fontWeight: 700, marginBottom: "1rem", color: "#1C1917" }}>
+            Locales nuevos pendientes {!stats.localesNuevos?.length && <span style={{ color: "#A8A29E", fontWeight: 400 }}>— ninguno pendiente</span>}
+          </p>
+          {(stats.localesNuevos || []).map(l => (
+            <div key={l.id} style={{ padding: "1rem", borderRadius: "0.875rem", background: "#FFFBF5", border: "1px solid #F5E6D3", marginBottom: "0.75rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem" }}>
+                <div>
+                  <span style={{ fontWeight: 700, color: "#1C1917" }}>{l.nombre || "(sin nombre)"}</span>
+                  <span style={{ marginLeft: "0.5rem", fontSize: "0.75rem", color: "#FB923C", background: "#FEF0DC", padding: "0.2rem 0.5rem", borderRadius: "999px" }}>{l.ciudad || "?"}</span>
+                  {l.tipo && <span style={{ marginLeft: "0.4rem", fontSize: "0.75rem", color: "#78716C" }}>{l.tipo}</span>}
+                </div>
+                <span style={{ fontSize: "0.75rem", color: "#A8A29E" }}>{String(l.creado_en || "").slice(0, 10)}</span>
+              </div>
+              <div style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "#78716C", display: "flex", flexWrap: "wrap", gap: "1rem" }}>
+                {l.email && <a href={`mailto:${l.email}`} style={{ color: "#FB923C", textDecoration: "none" }}>✉️ {l.email}{l.verified ? " (verificado)" : " (sin verificar)"}</a>}
+                {l.telefono && <span>📞 {l.telefono}</span>}
+                {l.web && <span>🌐 {l.web}</span>}
+                {l.instagram && <span>📸 @{l.instagram}</span>}
+                {l.direccion && <span>📍 {l.direccion}</span>}
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
+                <button onClick={() => resolverLocalNuevo(l, "aprobar")} disabled={accionandoLocal === l.id}
+                  style={{ padding: "0.4rem 1rem", borderRadius: "0.6rem", border: "none", cursor: "pointer", background: "#D1FAE5", color: "#059669", fontWeight: 700, fontSize: "0.8rem" }}>
+                  {accionandoLocal === l.id ? "..." : "✓ Aprobar y publicar"}
+                </button>
+                <button onClick={() => resolverLocalNuevo(l, "rechazar")} disabled={accionandoLocal === l.id}
+                  style={{ padding: "0.4rem 1rem", borderRadius: "0.6rem", border: "none", cursor: "pointer", background: "#FEE2E2", color: "#DC2626", fontWeight: 700, fontSize: "0.8rem" }}>
+                  {accionandoLocal === l.id ? "..." : "✕ Rechazar"}
                 </button>
               </div>
             </div>

@@ -21,6 +21,7 @@ export async function onRequestGet(context) {
     { results: eventosPendientes },
     { results: emailsPersonales },
     { results: reclamaciones },
+    { results: localesNuevos },
   ] = await Promise.all([
     env.DB.prepare("SELECT ciudad, COUNT(*) as total FROM locales GROUP BY ciudad ORDER BY total DESC").all(),
     // Solo las que requieren acción. Los claims auto-otorgados quedan guardados en la
@@ -83,6 +84,16 @@ export async function onRequestGet(context) {
       LEFT JOIN locales l ON l.id = ul.local_id
       WHERE ul.plan = 'pendiente'
       ORDER BY ul.created_at DESC LIMIT 50
+    `).all(),
+    // Locales NUEVOS de propietario pendientes de aprobar (locales.fuente='b2b_pendiente').
+    env.DB.prepare(`
+      SELECT l.id, l.creado_en, l.nombre, l.tipo, l.ciudad, l.direccion, l.telefono, l.web, l.instagram,
+             u.email, u.verified
+      FROM locales l
+      LEFT JOIN usuario_locales ul ON ul.local_id = l.id
+      LEFT JOIN usuarios u ON u.id = ul.usuario_id
+      WHERE l.fuente = 'b2b_pendiente'
+      ORDER BY l.creado_en DESC LIMIT 50
     `).all(),
   ]);
 
@@ -170,6 +181,7 @@ export async function onRequestGet(context) {
     eventosPendientes,
     emailsPersonales,
     reclamaciones,
+    localesNuevos,
   }, {
     headers: { "Cache-Control": "no-store" }
   });
