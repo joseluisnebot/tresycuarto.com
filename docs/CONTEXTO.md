@@ -62,10 +62,19 @@ de otra web). La indexación de fichas aún usa el recuento bruto (`rating_count
   cualquiera podía quedarse con la de cualquier bar): `usuario_locales.plan='pendiente'`, no
   puede editar nada (403 en perfil, fotos, carta, eventos, tema, checkout), sin bio ni
   subdominio, y `locales.claimed` sigue a 0. Aviso «🔑 Reclamación de ficha pendiente» a
-  joseluisnebot@mifsut.com. **Aprobar** (con OK de JL, tras comprobar que es el dueño):
-  `UPDATE usuario_locales SET plan='trial' WHERE id=…` y `UPDATE locales SET claimed=1 WHERE id=…`.
-  Rechazar: `DELETE FROM usuario_locales WHERE id=…`. Pendientes:
-  `SELECT ul.id, u.email, l.nombre, l.ciudad FROM usuario_locales ul JOIN usuarios u ON u.id=ul.usuario_id JOIN locales l ON l.id=ul.local_id WHERE ul.plan='pendiente'`.
+  joseluisnebot@mifsut.com, con botón al panel.
+- **Aprobar o rechazar se hace en el panel `/dashboard` → «Reclamaciones de fichas»** (desde el
+  09/12/2026; antes era SQL a mano y el dueño no se enteraba). Con OK de JL, tras comprobar que
+  es el dueño (p. ej. llamando al teléfono de la ficha). Endpoint `POST /api/admin/reclamacion`
+  `{id: usuario_locales.id, accion: aprobar|rechazar}`, token por cabecera `Authorization`:
+  - **Aprobar:** `plan='trial'` + `locales.claimed=1` + correo «✅ Ficha aprobada» al dueño
+    («ya puedes entrar con tu cuenta», botón a `/local/login/`).
+  - **Rechazar:** borra la vinculación (la ficha queda libre) + correo neutro. La cuenta de
+    usuario se conserva, para que ese correo no pueda reclamar en bucle.
+  - Solo actúa sobre las que siguen `pendiente`: repetir la petición no reenvía correos.
+  - Los **locales nuevos** de propietario (`fuente='b2b_pendiente'`) siguen sin pantalla:
+    `UPDATE locales SET fuente='b2b' WHERE id='b2b_…'` (y `'spam'` para rechazar).
+  - Lista a mano: `SELECT ul.id, u.email, l.nombre, l.ciudad FROM usuario_locales ul JOIN usuarios u ON u.id=ul.usuario_id JOIN locales l ON l.id=ul.local_id WHERE ul.plan='pendiente'`.
 - `/api/solicitud` (claim o local nuevo) ya no marca nada: solo manda el enlace de registro.
 - **`locales.slug` no se reescribe nunca** desde el panel ni al reclamar (es la URL indexada).
 - Turnstile en alta nueva, reclamación, añadir local y `/api/solicitud`.

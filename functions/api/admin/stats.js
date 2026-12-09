@@ -20,6 +20,7 @@ export async function onRequestGet(context) {
     { results: b2bListaRows },
     { results: eventosPendientes },
     { results: emailsPersonales },
+    { results: reclamaciones },
   ] = await Promise.all([
     env.DB.prepare("SELECT ciudad, COUNT(*) as total FROM locales GROUP BY ciudad ORDER BY total DESC").all(),
     // Solo las que requieren acción. Los claims auto-otorgados quedan guardados en la
@@ -71,6 +72,17 @@ export async function onRequestGet(context) {
         AND (email_outreach_sent IS NULL OR email_outreach_sent = 0)
       ORDER BY rating DESC NULLS LAST
       LIMIT 50
+    `).all(),
+    // Reclamaciones de fichas existentes pendientes de aprobar (usuario_locales.plan='pendiente').
+    // Columnas explícitas: nada de la fila de usuarios salvo el correo y si lo ha verificado.
+    env.DB.prepare(`
+      SELECT ul.id, ul.created_at, u.email, u.verified,
+             l.nombre, l.ciudad, l.direccion, l.telefono, l.web, l.instagram, l.slug
+      FROM usuario_locales ul
+      JOIN usuarios u ON u.id = ul.usuario_id
+      LEFT JOIN locales l ON l.id = ul.local_id
+      WHERE ul.plan = 'pendiente'
+      ORDER BY ul.created_at DESC LIMIT 50
     `).all(),
   ]);
 
@@ -157,6 +169,7 @@ export async function onRequestGet(context) {
     b2bLista: b2bListaRows,
     eventosPendientes,
     emailsPersonales,
+    reclamaciones,
   }, {
     headers: { "Cache-Control": "no-store" }
   });

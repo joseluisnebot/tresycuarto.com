@@ -93,6 +93,8 @@ async function notificarAltaAdmin(env, { email, nombre, ciudad, localId, slug, r
               <li><strong>Local ID:</strong> ${esc(localId)}</li>
             </ul>
             <p>Slug reservado: ${esc(slug)}</p>
+            ${reclamacion ? `<p><a href="https://tresycuarto.com/dashboard/" style="display:inline-block;padding:0.7rem 1.4rem;background:#FB923C;color:#fff;font-weight:700;text-decoration:none;border-radius:0.6rem">Revisar en el panel →</a></p>
+            <p style="color:#78716C;font-size:0.85rem">En el panel, «Reclamaciones de fichas»: Aprobar o Rechazar (al dueño le llega un correo).</p>` : ""}
             <p style="color:#A8A29E;font-size:0.8rem">La cuenta queda sin verificar hasta que confirme su email.</p>
           </div>`,
       }),

@@ -9,6 +9,8 @@ type Calidad = { ciudad: string; total: number; con_dir: number; con_ig: number;
 type EventoGeo = { id: number; nombre: string; ciudad: string; fecha: string; hora_inicio?: string; direccion?: string; tipo: string; descripcion: string; radio_m?: number; dias_previos_envio?: number; estado: string };
 type EmailPersonal = { id: string; nombre: string; ciudad: string; tipo: string; email_personal: string; web: string | null; instagram: string | null; slug: string | null; rating: number | null };
 
+type Reclamacion = { id: number; created_at: string; email: string; verified: number; nombre: string | null; ciudad: string | null; direccion: string | null; telefono: string | null; web: string | null; instagram: string | null; slug: string | null };
+
 type Stats = {
   suscriptores: number;
   suscriptoresEstaSemana: number;
@@ -27,6 +29,7 @@ type Stats = {
   b2bLista: { email: string; slug: string; plan: string; verified: number; created_at: string; nombre: string; ciudad: string; tipo: string }[];
   eventosPendientes: EventoGeo[];
   emailsPersonales: EmailPersonal[];
+  reclamaciones?: Reclamacion[];
 };
 
 const card: React.CSSProperties = {
@@ -59,6 +62,7 @@ export default function Dashboard() {
   const [accionando, setAccionando] = useState<number | null>(null);
   const [accionandoEvento, setAccionandoEvento] = useState<number | null>(null);
   const [accionandoEmail, setAccionandoEmail] = useState<string | null>(null);
+  const [accionandoRec, setAccionandoRec] = useState<number | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const tokenRef = useRef("");
 
@@ -104,6 +108,26 @@ export default function Dashboard() {
     });
     await refresh();
     setAccionando(null);
+  }
+
+  // Reclamaciones de fichas existentes: aprobar o rechazar (POST con confirmación; al dueño le llega un correo)
+  async function resolverReclamacion(r: Reclamacion, accion: "aprobar" | "rechazar") {
+    const que = accion === "aprobar" ? "APROBAR" : "RECHAZAR";
+    if (!window.confirm(`¿${que} que ${r.email} gestione «${r.nombre || "este local"}»? Se le enviará un correo.`)) return;
+    setAccionandoRec(r.id);
+    try {
+      const res = await fetch("/api/admin/reclamacion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...auth(token) },
+        body: JSON.stringify({ id: r.id, accion }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) window.alert(data.error || "No se ha podido completar la acción.");
+      else if (!data.correo_enviado) window.alert("Hecho, pero el correo al dueño NO se ha podido enviar: avísale tú.");
+    } finally {
+      await refresh();
+      setAccionandoRec(null);
+    }
   }
 
   async function login(e: React.FormEvent) {
@@ -466,6 +490,41 @@ export default function Dashboard() {
             </div>
           </div>
         )}
+
+        {/* Reclamaciones de fichas existentes pendientes de aprobar */}
+        <div style={card}>
+          <p style={{ fontWeight: 700, marginBottom: "1rem", color: "#1C1917" }}>
+            Reclamaciones de fichas {!stats.reclamaciones?.length && <span style={{ color: "#A8A29E", fontWeight: 400 }}>— ninguna pendiente</span>}
+          </p>
+          {(stats.reclamaciones || []).map(r => (
+            <div key={r.id} style={{ padding: "1rem", borderRadius: "0.875rem", background: "#FFFBF5", border: "1px solid #F5E6D3", marginBottom: "0.75rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem" }}>
+                <div>
+                  <span style={{ fontWeight: 700, color: "#1C1917" }}>{r.nombre || "(local sin nombre)"}</span>
+                  <span style={{ marginLeft: "0.5rem", fontSize: "0.75rem", color: "#FB923C", background: "#FEF0DC", padding: "0.2rem 0.5rem", borderRadius: "999px" }}>{r.ciudad || "?"}</span>
+                </div>
+                <span style={{ fontSize: "0.75rem", color: "#A8A29E" }}>{String(r.created_at || "").slice(0, 10)}</span>
+              </div>
+              <div style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "#78716C", display: "flex", flexWrap: "wrap", gap: "1rem" }}>
+                <a href={`mailto:${r.email}`} style={{ color: "#FB923C", textDecoration: "none" }}>✉️ {r.email}{r.verified ? " (verificado)" : " (sin verificar)"}</a>
+                {r.telefono && <span>📞 {r.telefono}</span>}
+                {r.web && <span>🌐 {r.web}</span>}
+                {r.instagram && <span>📸 @{r.instagram}</span>}
+                {r.direccion && <span>📍 {r.direccion}</span>}
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
+                <button onClick={() => resolverReclamacion(r, "aprobar")} disabled={accionandoRec === r.id}
+                  style={{ padding: "0.4rem 1rem", borderRadius: "0.6rem", border: "none", cursor: "pointer", background: "#D1FAE5", color: "#059669", fontWeight: 700, fontSize: "0.8rem" }}>
+                  {accionandoRec === r.id ? "..." : "✓ Aprobar"}
+                </button>
+                <button onClick={() => resolverReclamacion(r, "rechazar")} disabled={accionandoRec === r.id}
+                  style={{ padding: "0.4rem 1rem", borderRadius: "0.6rem", border: "none", cursor: "pointer", background: "#FEE2E2", color: "#DC2626", fontWeight: 700, fontSize: "0.8rem" }}>
+                  {accionandoRec === r.id ? "..." : "✕ Rechazar"}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
 
         {/* Solicitudes */}
         <div style={card}>
