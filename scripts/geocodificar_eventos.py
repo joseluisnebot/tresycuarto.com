@@ -229,7 +229,7 @@ Lugar:"""
         "prompt": prompt,
         "stream": False,
         "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
-        "options": {"temperature": 0, "num_predict": 30},
+        "options": {"temperature": 0, "num_predict": 30, "num_ctx": 12288},   # misma ventana que scraper_eventos.py
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")

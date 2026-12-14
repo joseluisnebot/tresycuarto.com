@@ -203,15 +203,16 @@ FUENTES = [
     {
         "id": "barakaldo_agenda",
         "nombre": "Agenda Barakaldo",
-        "url": "https://www.barakaldo.org/es/agenda",
+        "url": "https://www.barakaldo.org/portal/web/cultura",
         "ciudades": ["Barakaldo"],
         "encoding": "utf-8",
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
     },
     # Galicia
     {
         "id": "galicia",
         "nombre": "Turismo Galicia",
-        "url": "https://www.turismo.gal/que-facer/agenda",
+        "url": "https://www.cultura.gal/gl/axenda",
         "ciudades": ["La Coruña", "Pontevedra", "Lugo"],
         "encoding": "utf-8",
     },
@@ -226,7 +227,7 @@ FUENTES = [
     {
         "id": "aragon",
         "nombre": "Turismo Aragón",
-        "url": "https://www.turismodearagon.com/agenda/",
+        "url": "https://www.turismodearagon.com/agenda-aragon/",
         "ciudades": ["Zaragoza", "Huesca", "Teruel"],
         "encoding": "utf-8",
     },
@@ -244,6 +245,7 @@ FUENTES = [
         "url": "https://www.turismoasturias.es/descubre/cultura/agenda",
         "ciudades": ["Oviedo"],
         "encoding": "utf-8",
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
     },
     # Cantabria
     {
@@ -260,6 +262,7 @@ FUENTES = [
         "url": "https://lariojaturismo.com/comunidad/larioja/agenda",
         "ciudades": ["Logroño"],
         "encoding": "utf-8",
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
     },
     # Navarra
     {
@@ -276,6 +279,7 @@ FUENTES = [
         "url": "https://turismoextremadura.com/es/agenda/",
         "ciudades": ["Badajoz", "Cáceres"],
         "encoding": "utf-8",
+        "retirada": "turismoextremadura.com ya no tiene agenda propia, solo enlaza a viralagenda.com (14/12/2026)",
     },
     # Canarias
     {
@@ -284,11 +288,12 @@ FUENTES = [
         "url": "https://www.turismodecanarias.com/islas-canarias-espana/agenda-eventos/",
         "ciudades": ["Santa Cruz de Tenerife", "Las Palmas", "Arona"],
         "encoding": "utf-8",
+        "retirada": "la URL de agenda da 404 y la web ya no tiene página de agenda (14/12/2026)",
     },
     {
         "id": "arona_agenda",
         "nombre": "Agenda Arona",
-        "url": "https://www.arona.org/es/agenda",
+        "url": "https://www.arona.org/Agenda",
         "ciudades": ["Arona"],
         "encoding": "utf-8",
     },
@@ -303,7 +308,7 @@ FUENTES = [
     {
         "id": "palma_agenda",
         "nombre": "Agenda Palma",
-        "url": "https://www.palma.cat/portal/es/agenda.page",
+        "url": "https://www.palma.cat/agenda-de-actividades",
         "ciudades": ["Palma"],
         "encoding": "utf-8",
     },
@@ -311,7 +316,7 @@ FUENTES = [
     {
         "id": "alcala_agenda",
         "nombre": "Agenda Alcalá de Henares",
-        "url": "https://www.ayto-alcaladehenares.es/es/cultura/agenda",
+        "url": "https://culturalcala.es/agenda/",
         "ciudades": ["Alcalá de Henares"],
         "encoding": "utf-8",
     },
@@ -325,14 +330,14 @@ FUENTES = [
     {
         "id": "leganes_agenda",
         "nombre": "Agenda Leganés",
-        "url": "https://www.leganes.org/portal/es/agenda",
+        "url": "https://www.leganes.org/agenda",
         "ciudades": ["Leganés"],
         "encoding": "utf-8",
     },
     {
         "id": "mostoles_agenda",
         "nombre": "Agenda Móstoles",
-        "url": "https://www.mostoles.es/es/agenda",
+        "url": "https://www.mostoles.es/es/agenda-actividades",
         "ciudades": ["Móstoles"],
         "encoding": "utf-8",
     },
@@ -359,6 +364,7 @@ FUENTES = [
         "url": "https://www.cullera.es/va/agenda",
         "ciudades": ["Cullera"],
         "encoding": "utf-8",
+        "retirada": "cullera.es ya no tiene página de agenda: /agenda y /va/agenda dan 404 (14/12/2026)",
     },
     {
         "id": "santapola_agenda",
@@ -373,6 +379,7 @@ FUENTES = [
         "url": "https://www.torrevieja.es/es/agenda",
         "ciudades": ["Torrevieja"],
         "encoding": "utf-8",
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
     },
 ]
 
@@ -668,7 +675,7 @@ def enriquecer_descripcion(nombre, ciudad, tipo, fecha):
         "prompt": prompt,
         "stream": False,
         "think": False,   # ver MODEL_EXTRACT
-        "options": {"temperature": 0.4, "num_predict": 80}
+        "options": {"temperature": 0.4, "num_predict": 80, "num_ctx": NUM_CTX_EXTRACT}   # misma ventana que la extracción: si no, Ollama recarga el modelo en cada cambio
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
@@ -1132,6 +1139,9 @@ def procesar_jcyl(fuente, dry_run=False):
 # ── Main ───────────────────────────────────────────────────────────────────
 
 def brevo_send(subject, html):
+    if os.environ.get("SCRAPER_SIN_CORREO"):   # pruebas: no mandar correos a JL
+        print(f"  [sin correo] {subject}")
+        return
     payload = json.dumps({
         "sender": {"name": "tresycuarto", "email": "hola@tresycuarto.com"},
         "to": [{"email": NOTIFY_TO}],
@@ -1275,7 +1285,7 @@ def main():
                         help="No inserta en D1, solo muestra qué encontraría")
     args = parser.parse_args()
 
-    fuentes = FUENTES
+    fuentes = [f for f in FUENTES if not f.get("retirada")]   # "retirada": fuente muerta, se conserva anotada
     if args.comunidad:
         fuentes = [f for f in FUENTES if f["id"] == args.comunidad]
         if not fuentes:

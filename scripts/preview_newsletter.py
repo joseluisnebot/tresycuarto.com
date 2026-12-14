@@ -43,7 +43,7 @@ def mejorar_descripcion(evento):
         "prompt": prompt,
         "stream": False,
         "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
-        "options": {"temperature": 0.5, "num_predict": 120}
+        "options": {"temperature": 0.5, "num_predict": 120, "num_ctx": 12288}   # misma ventana que scraper_eventos.py (evita recargas del modelo)
     }).encode()
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
