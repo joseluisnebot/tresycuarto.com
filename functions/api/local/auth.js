@@ -274,6 +274,7 @@ export async function onRequestPost(context) {
   if (action === "register_new") {
     const { nombre, tipo, ciudad, direccion, telefono, web, instagram } = body;
     if (!nombre || !ciudad) return Response.json({ error: "Nombre y ciudad son obligatorios" }, { status: 400 });
+    if (String(nombre).length > 120 || String(ciudad).length > 60) return Response.json({ error: "Nombre o ciudad demasiado largos" }, { status: 400 });
     if (pareceAdulto(nombre, direccion, web, instagram)) {
       return Response.json({ error: "No podemos dar de alta este local en tresycuarto." }, { status: 400 });
     }
@@ -389,6 +390,7 @@ export async function onRequestPost(context) {
     // Local nuevo (no existe en DB)
     const { nombre, tipo, ciudad, direccion, telefono, web, instagram } = body;
     if (!nombre || !ciudad) return Response.json({ error: "Nombre y ciudad son obligatorios" }, { status: 400 });
+    if (String(nombre).length > 120 || String(ciudad).length > 60) return Response.json({ error: "Nombre o ciudad demasiado largos" }, { status: 400 });
     if (pareceAdulto(nombre, direccion, web, instagram)) {
       return Response.json({ error: "No podemos dar de alta este local en tresycuarto." }, { status: 400 });
     }

@@ -51,6 +51,7 @@ export async function onRequestPost(context) {
   // Este formulario manda correos a la dirección que se escriba: sin captcha ni límite
   // servía para enviar spam desde hola@tresycuarto.com (revisión 04/12/2026).
   if (!emailValido(contacto_email)) return Response.json({ error: "Email no válido" }, { status: 400 });
+  if (String(nombre).length > 120 || String(ciudad).length > 60) return Response.json({ error: "Nombre o ciudad demasiado largos" }, { status: 400 });
   if (await superaLimite(env, `solicitud-ip:${ip(request)}`, 5, 3600)) return demasiados();
   const fallo = await exigirTurnstile(env, request, body.cf_token);
   if (fallo) return fallo;

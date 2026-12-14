@@ -4,8 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTurnstile } from "../../components/useTurnstile";
+import { CiudadInput, CIUDADES, ciudadCanonica } from "../../components/CiudadInput";
 
-const CIUDADES = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Bilbao", "Málaga", "Zaragoza", "Murcia"];
 const TIPOS = ["bar", "cafe", "restaurante", "cocteleria", "cerveceria", "terraza", "pub", "copas", "otro"];
 
 type LocalResult = {
@@ -81,7 +81,7 @@ export default function AddLocal() {
   function confirmarNuevo(e: React.FormEvent) {
     e.preventDefault();
     if (!nuevoNombre || !nuevaCiudad) { setError("Nombre y ciudad son obligatorios"); return; }
-    setLocalSeleccionado({ id: "__nuevo__", nombre: nuevoNombre, tipo: nuevoTipo, ciudad: nuevaCiudad, direccion: nuevaDireccion || null, claimed: 0 });
+    setLocalSeleccionado({ id: "__nuevo__", nombre: nuevoNombre, tipo: nuevoTipo, ciudad: ciudadCanonica(nuevaCiudad), direccion: nuevaDireccion || null, claimed: 0 });
     setError("");
     setStep("confirmar");
   }
@@ -97,7 +97,7 @@ export default function AddLocal() {
     const cf_token = await getToken();
 
     const payload = esNuevo
-      ? { action: "add_local", cf_token, nombre: nuevoNombre, tipo: nuevoTipo, ciudad: nuevaCiudad, direccion: nuevaDireccion || undefined, telefono: nuevoTelefono || undefined, web: nuevoWeb || undefined, instagram: nuevoInstagram || undefined }
+      ? { action: "add_local", cf_token, nombre: nuevoNombre, tipo: nuevoTipo, ciudad: ciudadCanonica(nuevaCiudad), direccion: nuevaDireccion || undefined, telefono: nuevoTelefono || undefined, web: nuevoWeb || undefined, instagram: nuevoInstagram || undefined }
       : { action: "add_local", cf_token, local_id: localSeleccionado.id };
 
     const res = await fetch("/api/local/auth", {
@@ -219,10 +219,7 @@ export default function AddLocal() {
               </div>
               <div>
                 <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "#78716C", display: "block", marginBottom: "0.3rem" }}>Ciudad *</label>
-                <select required style={{ ...inputStyle, color: nuevaCiudad ? "#1C1917" : "#A8A29E" }} value={nuevaCiudad} onChange={e => setNuevaCiudad(e.target.value)}>
-                  <option value="">Selecciona</option>
-                  {CIUDADES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <CiudadInput value={nuevaCiudad} onChange={setNuevaCiudad} style={inputStyle} />
               </div>
             </div>
             <div>

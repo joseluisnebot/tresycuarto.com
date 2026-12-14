@@ -4,8 +4,8 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTurnstile } from "../components/useTurnstile";
+import { CiudadInput, ciudadCanonica } from "../components/CiudadInput";
 
-const CIUDADES = ["Madrid","Barcelona","Valencia","Sevilla","Bilbao","Málaga","Zaragoza","Murcia"];
 const TIPOS = ["bar","cafe","pub","biergarten"];
 const TIPO_LABEL: Record<string, string> = { bar:"Bar", cafe:"Cafetería", pub:"Pub", biergarten:"Terraza / Cervecería" };
 
@@ -57,6 +57,7 @@ function UneteForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          ciudad: ciudadCanonica(form.ciudad),
           cf_token,
           ...(esClaim ? { local_id: localId, tipo_solicitud: "claim" } : { tipo_solicitud: "nuevo" }),
         }),
@@ -132,10 +133,7 @@ function UneteForm() {
               {esClaim ? (
                 <input style={{ ...input, background: "#FEF9F0", color: "#78716C" }} readOnly value={form.ciudad} />
               ) : (
-                <select style={input} required value={form.ciudad} onChange={e => set("ciudad", e.target.value)}>
-                  <option value="" disabled>Selecciona ciudad</option>
-                  {CIUDADES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <CiudadInput value={form.ciudad} onChange={v => set("ciudad", v)} style={input} id="ciudades-unete" />
               )}
             </div>
 

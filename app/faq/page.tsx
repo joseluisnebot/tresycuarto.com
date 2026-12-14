@@ -21,7 +21,7 @@ const faqs = [
       },
       {
         q: "¿En qué ciudades está disponible?",
-        a: "Actualmente tenemos locales en Madrid, Barcelona, Valencia, Sevilla, Bilbao, Málaga, Zaragoza y Murcia. Seguimos añadiendo ciudades continuamente.",
+        a: "Tenemos locales en más de 80 ciudades de toda España, desde las grandes capitales hasta ciudades pequeñas y de costa. Puedes ver todas en la página de inicio. Si la tuya no aparece, avísanos y la añadimos.",
       },
       {
         q: "¿Cómo me suscribo para recibir novedades?",
