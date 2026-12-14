@@ -546,7 +546,23 @@ def html_to_text(html, max_chars=12000):
 
 # ── Ollama ─────────────────────────────────────────────────────────────────
 
+# Ventana de contexto: Ollama usa 4.096 tokens por defecto y los textos de las agendas (hasta
+# 20.000 caracteres) más la respuesta no caben. Con el runner nuevo, un prompt que no cabe da
+# HTTP 400 (Girona) y alguna petición deja el modelo atascado; detrás se encolan todas las demás
+# con su timeout de 5 min (15:00 del 14/12/2026: 11 fuentes perdidas y 2 h de pasada).
+# KV cache de qwen3.5:9b: ~32 MiB cada 1.000 tokens, de sobra en los 8 GiB de la GPU.
+NUM_CTX_EXTRACT = 12288
+MAX_CHARS_EXTRACT = 14000   # ≈ 4.500 tokens + instrucciones ≈ 700 + respuesta ≤ 2.500 < NUM_CTX_EXTRACT
+_ollama_timeouts_seguidos = 0   # cortacircuitos: tras 2 timeouts seguidos se deja de llamar a Ollama en esta pasada
+OLLAMA_MAX_TIMEOUTS = 2
+
+
 def ollama_extract(texto, ciudades):
+    global _ollama_timeouts_seguidos
+    if _ollama_timeouts_seguidos >= OLLAMA_MAX_TIMEOUTS:
+        print("  [ollama] atascado (2 timeouts seguidos): se salta esta fuente")
+        return []
+    texto = texto[:MAX_CHARS_EXTRACT]
     ciudades_str = ", ".join(ciudades)
     anyo = datetime.now().year
     prompt = f"""Extract cultural events from this Spanish tourism website text. Year: {anyo}.
@@ -574,14 +590,15 @@ TEXT:
         "prompt": prompt,
         "stream": False,
         "think": False,   # qwen3.5 piensa por defecto y sin esto devuelve la respuesta vacía
-        "options": {"temperature": 0.1, "num_predict": 3000}
+        "options": {"temperature": 0.1, "num_predict": 2500, "num_ctx": NUM_CTX_EXTRACT}
     }).encode()
 
     req = urllib.request.Request(OLLAMA_URL, data=payload, method="POST")
     req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with urllib.request.urlopen(req, timeout=240) as r:
             resp = json.loads(r.read())
+        _ollama_timeouts_seguidos = 0
         raw = resp.get("response", "").strip()
         # Extraer JSON del response (puede venir con texto antes/después)
         match = re.search(r'\[.*\]', raw, re.DOTALL)
@@ -590,6 +607,8 @@ TEXT:
         return json.loads(match.group())
     except Exception as e:
         print(f"  [ollama error] {e}")
+        if "timed out" in str(e).lower():
+            _ollama_timeouts_seguidos += 1
         return []
 
 
