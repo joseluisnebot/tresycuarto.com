@@ -89,6 +89,10 @@ FUENTES = [
         "url": "https://www.turismoregiondemurcia.es/es/agenda/",
         "ciudades": ["Murcia", "Cartagena", "Lorca", "Mazarrón", "Águilas"],
         "encoding": "latin-1",
+        "recortar_desde": "Ver todos",   # quita menús y lista de pueblos (~1.700 car.)
+        "fechas": "mes_dia",   # «DIC ⏎ 20» → 20/12/2026,
+        "ciudad_exacta": True,   # agenda regional: no asignar Totana/Abarán/… a «Murcia»
+        "parser": "mes_dia",     # lector directo (sin modelo): ver parser_mes_dia
     },
     # Castilla-La Mancha
     {
@@ -114,6 +118,7 @@ FUENTES = [
         "url": "https://www.comunitatvalenciana.com/es/eventos",
         "ciudades": ["Valencia", "Alicante", "Castellón", "Benidorm", "Dénia", "Vinaròs", "Vinaros"],
         "encoding": "utf-8",
+        "retirada": "comunitatvalenciana.com/es/eventos carga los eventos con JavaScript (0 fechas en el texto); Valencia ciudad la cubre visitvalencia. Revisado el 15/12/2026",
     },
     {
         "id": "visitvalencia",
@@ -155,7 +160,8 @@ FUENTES = [
         "url": "https://www.girona.cat/cultura/cat/agenda.php",
         "ciudades": ["Girona"],
         "encoding": "utf-8",
-        "navegador": True,   # carga los eventos con JavaScript
+        "navegador": True,   # carga los eventos con JavaScript,
+        "retirada": "los eventos se cargan con JavaScript desde la plataforma Girona Cultura: el HTML solo trae la cabecera (1.359 car., 0 eventos); girona.cat/agenda y turisme tampoco traen eventos. Hace falta su API interna. Revisado el 15/12/2026",
     },
     {
         "id": "tarragona_agenda",
@@ -195,6 +201,7 @@ FUENTES = [
         "url": "https://www.donostia.eus/ataria/es/web/turismoa/agenda",
         "ciudades": ["San Sebastián"],
         "encoding": "utf-8",
+        "retirada": "la URL devuelve la portada del Ayuntamiento (trámites); donostiakultura.eus bloquea con Cloudflare (403) y sansebastianturismo.com no responde. Revisado el 15/12/2026",
     },
     {
         "id": "vitoria_agenda",
@@ -218,8 +225,11 @@ FUENTES = [
         "id": "galicia",
         "nombre": "Turismo Galicia",
         "url": "https://www.cultura.gal/gl/axenda",
-        "ciudades": ["La Coruña", "Pontevedra", "Lugo"],
+        "ciudades": ["A Coruña", "Pontevedra", "Lugo", "Vigo"],
         "encoding": "utf-8",
+        "ciudad_exacta": True,   # la web lista Santiago, Ourense… que no tenemos: no asignarlas a otra ciudad,
+        "recortar_desde": "\neventos\n",   # tras «Atopáronse un total de N eventos»: quita ~2.300 car. de menús y categorías,
+        "paginas": 8,   # ?page=0..7: ~8 eventos por página, de hoy hasta el fin de semana
     },
     {
         "id": "coruna_agenda",
@@ -322,6 +332,7 @@ FUENTES = [
         "url": "https://www.palma.cat/agenda-de-actividades",
         "ciudades": ["Palma"],
         "encoding": "utf-8",
+        "retirada": "el listado (112 páginas) solo trae títulos sin fecha: habría que abrir cada ficha. Revisado el 15/12/2026",
     },
     # Madrid — área metropolitana
     {
@@ -330,6 +341,8 @@ FUENTES = [
         "url": "https://culturalcala.es/agenda/",
         "ciudades": ["Alcalá de Henares"],
         "encoding": "utf-8",
+        "conservar": ["aside"],   # la agenda de culturalcala.es está dentro de <aside>
+        "ciudad_exacta": True,
     },
     {
         "id": "getafe_agenda",
@@ -337,6 +350,7 @@ FUENTES = [
         "url": "https://www.getafe.es/es/agenda",
         "ciudades": ["Getafe"],
         "encoding": "utf-8",
+        "retirada": "la URL era la «Agenda 2030»; la agenda real (cultura.getafe.es/agenda/) da conexión reiniciada incluso con el navegador de Cloudflare. Revisado el 15/12/2026",
     },
     {
         "id": "leganes_agenda",
@@ -551,11 +565,12 @@ def fetch(url, timeout=15, encoding="utf-8"):
         return None
 
 
-def html_to_text(html, max_chars=12000):
-    """Extrae texto limpio del HTML, limitado a max_chars."""
+def html_to_text(html, max_chars=12000, conservar=()):
+    """Extrae texto limpio del HTML, limitado a max_chars. `conservar`: etiquetas que NO se
+    eliminan (p. ej. ["aside"]: culturalcala.es pinta ahí toda su agenda y se perdía entera)."""
     soup = BeautifulSoup(html, "html.parser")
     # Eliminar scripts, estilos, nav, footer
-    for tag in soup(["script", "style", "nav", "footer", "header", "aside"]):
+    for tag in soup([t for t in ("script", "style", "nav", "footer", "header", "aside") if t not in conservar]):
         tag.decompose()
     text = soup.get_text(separator="\n", strip=True)
     # Colapsar líneas vacías múltiples
@@ -572,34 +587,211 @@ def html_to_text(html, max_chars=12000):
 # KV cache de qwen3.5:9b: ~32 MiB cada 1.000 tokens, de sobra en los 8 GiB de la GPU.
 NUM_CTX_EXTRACT = 12288
 MAX_CHARS_EXTRACT = 14000   # ≈ 4.500 tokens + instrucciones ≈ 700 + respuesta ≤ 2.500 < NUM_CTX_EXTRACT
+ULTIMA_RESPUESTA = {}   # última respuesta cruda del modelo (diagnóstico)
 _ollama_timeouts_seguidos = 0   # cortacircuitos: tras 2 timeouts seguidos se deja de llamar a Ollama en esta pasada
 OLLAMA_MAX_TIMEOUTS = 2
 
 
-def ollama_extract(texto, ciudades):
+def rescatar_json(raw):
+    """Lista de eventos de la respuesta del modelo. Si el JSON llegó cortado (tope de tokens), se
+    rescatan los objetos completos en vez de perderlo todo: antes una agenda con muchos eventos
+    (Visit Valencia, Girona) daba «0 eventos» porque faltaba el `]` final."""
+    m = re.search(r'\[.*\]', raw, re.DOTALL)
+    if m:
+        try:
+            return json.loads(m.group())
+        except ValueError:
+            pass
+    objetos, prof, ini = [], 0, None
+    for i, ch in enumerate(raw):
+        if ch == "{":
+            if prof == 0:
+                ini = i
+            prof += 1
+        elif ch == "}" and prof:
+            prof -= 1
+            if prof == 0 and ini is not None:
+                try:
+                    objetos.append(json.loads(raw[ini:i + 1]))
+                except ValueError:
+                    pass
+                ini = None
+    return objetos
+
+
+MESES_ABREV = {"ENE": 1, "FEB": 2, "MAR": 3, "ABR": 4, "MAY": 5, "JUN": 6, "JUL": 7, "AGO": 8, "SEP": 9, "OCT": 10, "NOV": 11, "DIC": 12}
+
+
+def normalizar_mes_dia(texto):
+    """Páginas que pintan la fecha en líneas sueltas («DIC ⏎ 20», «DIC ⏎ 04 ⏎ ENE ⏎ 06» para un
+    rango) y sin año: el modelo no las entiende y contesta lista vacía (Murcia). Se convierten en
+    «20/12/2026» y «04/12/2026 - 06/01/2027» (el año es el actual, o el siguiente si el mes ya pasó)."""
+    hoy = datetime.now()
+    def fecha(mes, dia):
+        anyo = hoy.year if mes >= hoy.month - 1 else hoy.year + 1
+        return f"{int(dia):02d}/{mes:02d}/{anyo}"
+    pat = re.compile(r'^(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)\n(\d{1,2})\n(?:(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)\n(\d{1,2})\n)?', re.M)
+    def sub(m):
+        a = fecha(MESES_ABREV[m.group(1)], m.group(2))
+        if m.group(3):
+            return f"{a} - {fecha(MESES_ABREV[m.group(3)], m.group(4))} "
+        return f"{a} "
+    return pat.sub(sub, texto)
+
+
+SECCION_TIPO = {"MÚSICA": "concierto", "TEATRO Y HUMOR": "teatro", "CINE": "cine", "EXPOSICIONES": "exposicion",
+                "FESTIVALES": "festival", "ENOGASTRONOMÍA": "gastronomia", "MERCADILLOS": "mercado", "DEPORTES": "deporte",
+                "RELIGIOSO": "procesion", "FIESTAS Y TRADICIONES": "otro", "NAVIDAD": "otro", "RUTAS Y VISITAS": "otro"}
+
+
+def _norm(x):
+    return re.sub(r"\s+", " ", re.sub(r"[\u0300-\u036f]", "", __import__("unicodedata").normalize("NFD", str(x).lower()))).strip()
+
+
+def parser_mes_dia(texto, ciudades):
+    """Lector directo de agendas con el formato «FECHA TÍTULO ⏎ [subtítulo] ⏎ LOCALIDAD ⏎ Ver evento»
+    (Murcia, ya normalizado con normalizar_mes_dia). Sin modelo: es exacto, instantáneo y filtra por la
+    localidad real, que el modelo asignaba a la ciudad más cercana (Totana → «Murcia»). Devuelve los
+    eventos con la misma forma que ollama_extract."""
+    validas = {_norm(c): c for c in ciudades}
+    seccion, eventos = "", []
+    lineas = [l.strip() for l in texto.split("\n") if l.strip()]
+    i = 0
+    while i < len(lineas):
+        l = lineas[i]
+        if l == "Ver todos" and i > 0:
+            seccion = lineas[i - 1].upper()
+        m = re.match(r"^(\d\d)/(\d\d)/(\d{4})(?: - (\d\d)/(\d\d)/(\d{4}))? (.+)$", l)
+        if m:
+            fin = next((k for k in range(i + 1, min(i + 6, len(lineas))) if lineas[k] == "Ver evento"), None)
+            if fin and fin - i >= 2:
+                ini = f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
+                fecha = f"{m.group(6)}-{m.group(5)}-{m.group(4)}" if m.group(4) else ini
+                localidad = lineas[fin - 1]
+                if _norm(localidad) in validas:
+                    eventos.append({"nombre": m.group(7).strip().title(), "ciudad": validas[_norm(localidad)], "inicio": ini, "fecha": fecha,
+                                    "hora_inicio": None, "direccion": localidad,
+                                    "tipo": SECCION_TIPO.get(seccion, "otro"),
+                                    "descripcion": " · ".join(lineas[i + 1:fin - 1]).capitalize()[:150]})
+                i = fin
+        i += 1
+    vistos, unicos = set(), []
+    for e in eventos:
+        k = (e["nombre"].lower(), e["inicio"], e["ciudad"])
+        if e["inicio"] > e["fecha"] or k in vistos or _dura_demasiado(e):   # fechas incoherentes o repetido
+            continue
+        vistos.add(k); unicos.append(e)
+    return unicos
+
+
+def preparar_texto(texto, fuente):
+    """Opciones por fuente (claves de FUENTES): recortar_desde = quita la cabecera de menús antes de
+    la primera aparición de esa cadena; fechas = 'mes_dia' para el formato de líneas sueltas."""
+    d = fuente.get("recortar_desde")
+    if d and d in texto:
+        texto = texto[texto.index(d) + len(d):]
+    if fuente.get("fechas") == "mes_dia":
+        texto = normalizar_mes_dia(texto)
+    return texto
+
+
+MAX_DIAS_EVENTO = 10   # lo que dura más (atracciones fijas, exposiciones largas, mercados de temporada) no es un plan de tarde
+
+
+def _dura_demasiado(ev):
+    """True si el evento dura más de MAX_DIAS_EVENTO días (fecha de inicio a fecha de fin).
+    Se decide aquí y no en el prompt: pedírselo al modelo hacía que contestara lista vacía."""
+    try:
+        ini = datetime.strptime(str(ev.get("inicio") or ev.get("fecha")), "%Y-%m-%d")
+        fin = datetime.strptime(str(ev.get("fecha")), "%Y-%m-%d")
+    except ValueError:
+        return False
+    return (fin - ini).days > MAX_DIAS_EVENTO
+
+
+ALIAS_CIUDAD = {"A Coruña": "La Coruña", "Palma de Mallorca": "Palma"}   # la web dice una cosa y el site otra
+
+
+def trocear(texto, max_chars=6000):
+    """Partes de ≤ max_chars cortadas por líneas: cada una cabe con su respuesta en la misma
+    ventana de contexto (no se amplía: hay poca RAM libre) y no se corta a medias un evento."""
+    partes, actual = [], ""
+    for linea in texto.split("\n"):
+        if actual and len(actual) + len(linea) + 1 > max_chars:
+            partes.append(actual)
+            actual = ""
+        actual += linea + "\n"
+    if actual.strip():
+        partes.append(actual)
+    return partes
+
+
+def descargar_modelo():
+    """Descarga qwen3.5:9b de memoria. La caché de prompts de llama-server crece (6,6 GB tras
+    ~30 peticiones) en un CT de 14 GB y acaba en swap: las peticiones se quedan sin arrancar y
+    dan timeout (así se perdían fuentes al azar). Se llama al empezar y cada pocas fuentes."""
+    try:
+        req = urllib.request.Request(OLLAMA_URL, data=json.dumps({"model": MODEL_EXTRACT, "keep_alive": 0, "think": False}).encode(), method="POST")
+        urllib.request.urlopen(req, timeout=60).read()
+    except Exception as e:
+        print(f"  [ollama] no se pudo descargar el modelo: {e}")
+
+
+def ollama_extract(texto, ciudades, ciudad_exacta=False):
+    """Extrae eventos; los textos largos se trocean y se juntan los resultados.
+    ciudad_exacta: solo eventos cuya localidad ES una de `ciudades` (sin asignar pueblos a la ciudad más
+    cercana: en agendas regionales eso etiquetaba como «Murcia» actos de Totana o Abarán)."""
+    texto = texto[:MAX_CHARS_EXTRACT]
+    eventos, vistos = [], set()
+    # ciudad_exacta con varias ciudades: una pasada por ciudad. Con la lista entera el modelo contesta
+    # «[]» aunque haya eventos de alguna (Galicia: con ["A Coruña","Lugo",…] no sacaba nada y con
+    # ["Lugo"] sí). Cuesta más llamadas, pero son cortas.
+    pasadas = [(parte, [c]) for parte in trocear(texto) for c in ciudades] if (ciudad_exacta and len(ciudades) > 1) \
+        else [(parte, ciudades) for parte in trocear(texto)]
+    for parte, ciudades_pasada in pasadas:
+        for ev in _ollama_extract_parte(parte, ciudades_pasada, ciudad_exacta):
+            if _dura_demasiado(ev):
+                print(f"    skip [dura más de {MAX_DIAS_EVENTO} días] {str(ev.get('nombre'))[:60]}")
+                continue
+            ev["ciudad"] = ALIAS_CIUDAD.get(ev.get("ciudad"), ev.get("ciudad"))
+            k = (str(ev.get("nombre", "")).strip().lower(), ev.get("fecha"))
+            if k not in vistos:
+                vistos.add(k)
+                eventos.append(ev)
+    return eventos
+
+
+def _ollama_extract_parte(texto, ciudades, ciudad_exacta=False):
     global _ollama_timeouts_seguidos
     if _ollama_timeouts_seguidos >= OLLAMA_MAX_TIMEOUTS:
         print("  [ollama] atascado (2 timeouts seguidos): se salta esta fuente")
         return []
     texto = texto[:MAX_CHARS_EXTRACT]
     ciudades_str = ", ".join(ciudades)
+    regla_ciudad = (
+        f"- Only include events whose location (the town named next to the event) is EXACTLY one of these cities: {ciudades_str}. "
+        "If the event is in any other town, SKIP it; never assign a town to a nearby city"
+        if ciudad_exacta else
+        f"- Only include events from these cities (match nearby villages to nearest city): {ciudades_str}")
     anyo = datetime.now().year
     prompt = f"""Extract cultural events from this Spanish tourism website text. Year: {anyo}.
 
 Dates like "MAR 22" mean March 22 {anyo} → "2026-03-22".
 Month codes: ENE=01 FEB=02 MAR=03 ABR=04 MAY=05 JUN=06 JUL=07 AGO=08 SEP=09 OCT=10 NOV=11 DIC=12
+The text may be in Galician or Catalan: xaneiro/gener=01 febreiro/febrer=02 marzo/març=03 abril=04 maio/maig=05 xuño/juny=06 xullo/juliol=07 agosto/agost=08 setembro/setembre=09 outubro/octubre=10 novembro/novembre=11 decembro/desembre=12 (e.g. "15 de decembro, 20:00" = December 15 at 20:00)
 
 Rules:
-- Only include events from these cities (match nearby villages to nearest city): {ciudades_str}
+{regla_ciudad}
 - Only dates between {HOY} and {LIMITE}
 - Use END date if range given (e.g. "09/03/2026 - 29/03/2026" → use 2026-03-29)
+- inicio: FIRST day of the event, YYYY-MM-DD (same as fecha when it is a single day)
 - tipo must be one of: procesion, feria, festival, concierto, teatro, cine, gastronomia, mercado, exposicion, deporte, otro
 - descripcion max 150 chars
 - hora_inicio: time in HH:MM format if mentioned, else null
 - direccion: venue address or place name if mentioned, else null
 - Return ONLY a JSON array, no other text
 
-Format: [{{"nombre":"...","ciudad":"...","fecha":"YYYY-MM-DD","hora_inicio":"HH:MM or null","direccion":"... or null","tipo":"...","descripcion":"..."}}]
+Format: [{{"nombre":"...","ciudad":"...","inicio":"YYYY-MM-DD","fecha":"YYYY-MM-DD","hora_inicio":"HH:MM or null","direccion":"... or null","tipo":"...","descripcion":"..."}}]
 
 TEXT:
 {texto}"""
@@ -619,11 +811,9 @@ TEXT:
             resp = json.loads(r.read())
         _ollama_timeouts_seguidos = 0
         raw = resp.get("response", "").strip()
+        ULTIMA_RESPUESTA.update(raw=raw, motivo=resp.get("done_reason"), tokens=resp.get("eval_count"))   # para diagnosticar
         # Extraer JSON del response (puede venir con texto antes/después)
-        match = re.search(r'\[.*\]', raw, re.DOTALL)
-        if not match:
-            return []
-        return json.loads(match.group())
+        return rescatar_json(raw)
     except Exception as e:
         print(f"  [ollama error] {e}")
         if "timed out" in str(e).lower():
@@ -987,19 +1177,34 @@ def procesar_fuente(fuente, dry_run=False):
     if fuente.get("tipo") == "json_api_jcyl":
         return procesar_jcyl(fuente, dry_run)
 
-    if fuente.get("navegador"):
+    if fuente.get("paginas"):
+        # Agenda paginada (?page=0,1,2…): se leen N páginas y se juntan, cada una ya limpiada.
+        # Galicia: la primera página solo trae 7 de los 310 eventos; la 5ª llega al 19/12.
+        partes = []
+        for n in range(int(fuente["paginas"])):
+            h = fetch(f'{fuente["url"]}{"&" if "?" in fuente["url"] else "?"}page={n}', encoding=fuente.get("encoding", "utf-8"))
+            if h:
+                partes.append(preparar_texto(html_to_text(h, conservar=fuente.get("conservar", ())), fuente))
+        texto = "\n".join(partes)
+        print(f"  {len(partes)} páginas leídas")
+    elif fuente.get("navegador"):
         texto = fetch_navegador(fuente["url"])
     else:
         html = fetch(fuente["url"], encoding=fuente.get("encoding", "utf-8"))
         # 403, certificado roto o sin respuesta: segundo intento con navegador real
-        texto = html_to_text(html) if html else fetch_navegador(fuente["url"])
+        texto = html_to_text(html, conservar=fuente.get("conservar", ())) if html else fetch_navegador(fuente["url"])
     if not texto:
         print("  No se pudo descargar la página")
         return 0
+    if not fuente.get("paginas"):
+        texto = preparar_texto(texto, fuente)
 
     print(f"  Texto extraído: {len(texto)} chars — llamando a Ollama...")
 
-    eventos = ollama_extract(texto, fuente["ciudades"])
+    if fuente.get("parser") == "mes_dia":
+        eventos = parser_mes_dia(texto, fuente["ciudades"])
+    else:
+        eventos = ollama_extract(texto, fuente["ciudades"], fuente.get("ciudad_exacta", False))
     print(f"  Ollama extrajo {len(eventos)} eventos candidatos")
 
     DESDE = (datetime.now() - timedelta(days=60)).strftime("%Y-%m-%d")
@@ -1012,7 +1217,9 @@ def procesar_fuente(fuente, dry_run=False):
             datetime.strptime(ev["fecha"], "%Y-%m-%d")
         except ValueError:
             continue
-        if ev["fecha"] < DESDE or ev["fecha"] > LIMITE:
+        # Nada anterior a hoy (como en Madrid y Castilla y León): un error de fecha del modelo
+        # (una exposición de octubre «con fecha 28/10») se colaba como evento activo
+        if ev["fecha"] < HOY or ev["fecha"] > LIMITE:
             continue
 
         ok, motivo = insertar_evento(ev, dry_run)
@@ -1308,7 +1515,11 @@ def main():
     total       = 0
     resultados  = {}   # fuente_id → {nombre, candidatos, insertados, error}
 
-    for fuente in fuentes:
+    descargar_modelo()   # empezar con el modelo fresco (ver descargar_modelo)
+    DESCARGAR_CADA = 6   # fuentes entre descargas del modelo: la caché de prompts no llega a llenar la RAM
+    for n_fuente, fuente in enumerate(fuentes, 1):
+        if n_fuente > 1 and (n_fuente - 1) % DESCARGAR_CADA == 0:
+            descargar_modelo()
         resultados[fuente["id"]] = {
             "nombre": fuente["nombre"], "candidatos": 0,
             "insertados": 0, "error": "",
