@@ -124,6 +124,9 @@ export default async function RutaPage({
             <span style={{ fontSize: "0.85rem", color: "#78716C" }}>📅 {ruta.mejor_dia}</span>
           </div>
 
+          {/* OFERTA ARRIBA: la misma suscripción, compacta y en flujo (no tapa la ruta en el móvil) */}
+          <SuscribirCiudad ciudad={ruta.ciudad} ruta={ruta.slug} variante="arriba" />
+
           {/* INTRO */}
           <p style={{ fontSize: "1.05rem", color: "#44403C", lineHeight: 1.75, marginBottom: "2.5rem" }}>
             {ruta.intro}

@@ -18,6 +18,7 @@ export function tipoPagina(path) {
   if (path.startsWith("/tardeo/")) return "tardeo";
   if (path.startsWith("/terrazas/")) return "terrazas";
   if (path.startsWith("/eventos")) return "eventos";
+  if (path.startsWith("/plan-del-finde")) return "plan";
   return "otra";
 }
 

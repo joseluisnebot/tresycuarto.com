@@ -157,7 +157,7 @@ export async function onRequestPost(context) {
   if (env.EMBUDO) {
     const origen = (() => { try { return new URL(request.headers.get("Referer") || "").pathname; } catch { return ""; } })();
     env.EMBUDO.writeDataPoint({
-      blobs: ["alta_ok", origen, tipoPagina(origen), request.cf?.country || "", listaCiudades.join(",")],
+      blobs: ["alta_ok", origen, tipoPagina(origen), request.cf?.country || "", listaCiudades.join(","), /^[a-z_]{1,24}$/.test(body.origen_form || "") ? body.origen_form : ""],
       doubles: [1],
       indexes: ["alta_ok"],
     });

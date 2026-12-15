@@ -30,7 +30,7 @@
   var vistos = new WeakSet();
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entradas) {
     entradas.forEach(function (en) {
-      if (en.isIntersecting && !vistos.has(en.target)) { vistos.add(en.target); enviar("form_visto"); io.unobserve(en.target); }
+      if (en.isIntersecting && !vistos.has(en.target)) { vistos.add(en.target); enviar("form_visto", en.target.getAttribute("data-origen") || ""); io.unobserve(en.target); }
     });
   }, { threshold: 0.5 }) : null;
   var buscar = function () {
@@ -38,7 +38,7 @@
       if (esPanel || f.__m || !f.querySelector('input[type="email"]')) return;
       f.__m = 1;
       if (io) io.observe(f);
-      f.addEventListener("submit", function () { enviar("form_enviado"); });
+      f.addEventListener("submit", function () { enviar("form_enviado", f.getAttribute("data-origen") || ""); });
     });
   };
   buscar();
