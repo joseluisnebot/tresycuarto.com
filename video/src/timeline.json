@@ -1,0 +1,484 @@
+{
+ "fps": 30,
+ "duracion": 32.104,
+ "frames": 963,
+ "cierre": "Más planes en tresycuarto · enlace en la bio",
+ "tema": "¿De dónde viene la hora del vermú?",
+ "cierre_inicio": 29.704,
+ "frases": [
+  {
+   "id": 1,
+   "texto": "Tu vermú del domingo tiene nombre alemán.",
+   "fuente": null,
+   "inicio": 0.25,
+   "dur": 2.309,
+   "palabras": [
+    {
+     "w": "Tu",
+     "ini": 0.25,
+     "fin": 0.432
+    },
+    {
+     "w": "vermú",
+     "ini": 0.432,
+     "fin": 0.769
+    },
+    {
+     "w": "del",
+     "ini": 0.769,
+     "fin": 1.002
+    },
+    {
+     "w": "domingo",
+     "ini": 1.002,
+     "fin": 1.443
+    },
+    {
+     "w": "tiene",
+     "ini": 1.443,
+     "fin": 1.78
+    },
+    {
+     "w": "nombre",
+     "ini": 1.78,
+     "fin": 2.169
+    },
+    {
+     "w": "alemán.",
+     "ini": 2.169,
+     "fin": 2.559
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "texto": "Wermut significa ajenjo, la planta amarga con la que se elabora. Lo dice la RAE.",
+   "fuente": "RAE · Diccionario de la lengua española",
+   "inicio": 2.909,
+   "dur": 4.803,
+   "palabras": [
+    {
+     "w": "Wermut",
+     "ini": 2.909,
+     "fin": 3.33
+    },
+    {
+     "w": "significa",
+     "ini": 3.33,
+     "fin": 3.92
+    },
+    {
+     "w": "ajenjo,",
+     "ini": 3.92,
+     "fin": 4.341
+    },
+    {
+     "w": "la",
+     "ini": 4.341,
+     "fin": 4.538
+    },
+    {
+     "w": "planta",
+     "ini": 4.538,
+     "fin": 4.959
+    },
+    {
+     "w": "amarga",
+     "ini": 4.959,
+     "fin": 5.38
+    },
+    {
+     "w": "con",
+     "ini": 5.38,
+     "fin": 5.633
+    },
+    {
+     "w": "la",
+     "ini": 5.633,
+     "fin": 5.83
+    },
+    {
+     "w": "que",
+     "ini": 5.83,
+     "fin": 6.083
+    },
+    {
+     "w": "se",
+     "ini": 6.083,
+     "fin": 6.279
+    },
+    {
+     "w": "elabora.",
+     "ini": 6.279,
+     "fin": 6.757
+    },
+    {
+     "w": "Lo",
+     "ini": 6.757,
+     "fin": 6.953
+    },
+    {
+     "w": "dice",
+     "ini": 6.953,
+     "fin": 7.262
+    },
+    {
+     "w": "la",
+     "ini": 7.262,
+     "fin": 7.459
+    },
+    {
+     "w": "RAE.",
+     "ini": 7.459,
+     "fin": 7.712
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "texto": "Según la casa Carpano, en 1786 inventó en Turín la fórmula: hierbas, especias y moscatel.",
+   "fuente": "Carpano · carpano.com/en/the-history",
+   "inicio": 8.062,
+   "dur": 6.759,
+   "palabras": [
+    {
+     "w": "Según",
+     "ini": 8.062,
+     "fin": 8.532
+    },
+    {
+     "w": "la",
+     "ini": 8.532,
+     "fin": 8.785
+    },
+    {
+     "w": "casa",
+     "ini": 8.785,
+     "fin": 9.182
+    },
+    {
+     "w": "Carpano,",
+     "ini": 9.182,
+     "fin": 9.797
+    },
+    {
+     "w": "en",
+     "ini": 9.797,
+     "fin": 10.05
+    },
+    {
+     "w": "1786",
+     "ini": 10.05,
+     "fin": 10.448
+    },
+    {
+     "w": "inventó",
+     "ini": 10.448,
+     "fin": 11.062
+    },
+    {
+     "w": "en",
+     "ini": 11.062,
+     "fin": 11.315
+    },
+    {
+     "w": "Turín",
+     "ini": 11.315,
+     "fin": 11.785
+    },
+    {
+     "w": "la",
+     "ini": 11.785,
+     "fin": 12.038
+    },
+    {
+     "w": "fórmula:",
+     "ini": 12.038,
+     "fin": 12.653
+    },
+    {
+     "w": "hierbas,",
+     "ini": 12.653,
+     "fin": 13.267
+    },
+    {
+     "w": "especias",
+     "ini": 13.267,
+     "fin": 13.954
+    },
+    {
+     "w": "y",
+     "ini": 13.954,
+     "fin": 14.135
+    },
+    {
+     "w": "moscatel.",
+     "ini": 14.135,
+     "fin": 14.821
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "texto": "Mandó una caja al rey, que lo adoptó en palacio.",
+   "fuente": "Carpano · carpano.com/en/the-history",
+   "inicio": 15.171,
+   "dur": 2.584,
+   "palabras": [
+    {
+     "w": "Mandó",
+     "ini": 15.171,
+     "fin": 15.494
+    },
+    {
+     "w": "una",
+     "ini": 15.494,
+     "fin": 15.718
+    },
+    {
+     "w": "caja",
+     "ini": 15.718,
+     "fin": 15.991
+    },
+    {
+     "w": "al",
+     "ini": 15.991,
+     "fin": 16.165
+    },
+    {
+     "w": "rey,",
+     "ini": 16.165,
+     "fin": 16.389
+    },
+    {
+     "w": "que",
+     "ini": 16.389,
+     "fin": 16.612
+    },
+    {
+     "w": "lo",
+     "ini": 16.612,
+     "fin": 16.786
+    },
+    {
+     "w": "adoptó",
+     "ini": 16.786,
+     "fin": 17.159
+    },
+    {
+     "w": "en",
+     "ini": 17.159,
+     "fin": 17.333
+    },
+    {
+     "w": "palacio.",
+     "ini": 17.333,
+     "fin": 17.755
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "texto": "En Reus, las fábricas se multiplicaron en el siglo diecinueve y buena parte del veinte.",
+   "fuente": "Diari de Tarragona · 23/06/2020",
+   "inicio": 18.105,
+   "dur": 4.847,
+   "palabras": [
+    {
+     "w": "En",
+     "ini": 18.105,
+     "fin": 18.287
+    },
+    {
+     "w": "Reus,",
+     "ini": 18.287,
+     "fin": 18.572
+    },
+    {
+     "w": "las",
+     "ini": 18.572,
+     "fin": 18.805
+    },
+    {
+     "w": "fábricas",
+     "ini": 18.805,
+     "fin": 19.298
+    },
+    {
+     "w": "se",
+     "ini": 19.298,
+     "fin": 19.479
+    },
+    {
+     "w": "multiplicaron",
+     "ini": 19.479,
+     "fin": 20.231
+    },
+    {
+     "w": "en",
+     "ini": 20.231,
+     "fin": 20.412
+    },
+    {
+     "w": "el",
+     "ini": 20.412,
+     "fin": 20.594
+    },
+    {
+     "w": "siglo",
+     "ini": 20.594,
+     "fin": 20.93
+    },
+    {
+     "w": "diecinueve",
+     "ini": 20.93,
+     "fin": 21.527
+    },
+    {
+     "w": "y",
+     "ini": 21.527,
+     "fin": 21.656
+    },
+    {
+     "w": "buena",
+     "ini": 21.656,
+     "fin": 21.993
+    },
+    {
+     "w": "parte",
+     "ini": 21.993,
+     "fin": 22.33
+    },
+    {
+     "w": "del",
+     "ini": 22.33,
+     "fin": 22.563
+    },
+    {
+     "w": "veinte.",
+     "ini": 22.563,
+     "fin": 22.952
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "texto": "¿Y la hora? Reservar el rato antes de comer se volvió costumbre, y la una del mediodía es la hora del vermú.",
+   "fuente": "El Independiente · 24/03/2024",
+   "inicio": 23.302,
+   "dur": 5.802,
+   "palabras": [
+    {
+     "w": "¿Y",
+     "ini": 23.302,
+     "fin": 23.427
+    },
+    {
+     "w": "la",
+     "ini": 23.427,
+     "fin": 23.602
+    },
+    {
+     "w": "hora?",
+     "ini": 23.602,
+     "fin": 23.877
+    },
+    {
+     "w": "Reservar",
+     "ini": 23.877,
+     "fin": 24.352
+    },
+    {
+     "w": "el",
+     "ini": 24.352,
+     "fin": 24.527
+    },
+    {
+     "w": "rato",
+     "ini": 24.527,
+     "fin": 24.803
+    },
+    {
+     "w": "antes",
+     "ini": 24.803,
+     "fin": 25.128
+    },
+    {
+     "w": "de",
+     "ini": 25.128,
+     "fin": 25.303
+    },
+    {
+     "w": "comer",
+     "ini": 25.303,
+     "fin": 25.628
+    },
+    {
+     "w": "se",
+     "ini": 25.628,
+     "fin": 25.803
+    },
+    {
+     "w": "volvió",
+     "ini": 25.803,
+     "fin": 26.178
+    },
+    {
+     "w": "costumbre,",
+     "ini": 26.178,
+     "fin": 26.703
+    },
+    {
+     "w": "y",
+     "ini": 26.703,
+     "fin": 26.828
+    },
+    {
+     "w": "la",
+     "ini": 26.828,
+     "fin": 27.003
+    },
+    {
+     "w": "una",
+     "ini": 27.003,
+     "fin": 27.228
+    },
+    {
+     "w": "del",
+     "ini": 27.228,
+     "fin": 27.453
+    },
+    {
+     "w": "mediodía",
+     "ini": 27.453,
+     "fin": 27.929
+    },
+    {
+     "w": "es",
+     "ini": 27.929,
+     "fin": 28.104
+    },
+    {
+     "w": "la",
+     "ini": 28.104,
+     "fin": 28.279
+    },
+    {
+     "w": "hora",
+     "ini": 28.279,
+     "fin": 28.554
+    },
+    {
+     "w": "del",
+     "ini": 28.554,
+     "fin": 28.779
+    },
+    {
+     "w": "vermú.",
+     "ini": 28.779,
+     "fin": 29.104
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+  "tema": "¿De dónde viene la hora del vermú?",
+  "frases": [
+    { "id": 1, "texto": "Tu vermú del domingo tiene nombre alemán.", "fuente": null },
+    { "id": 2, "texto": "Wermut significa ajenjo, la planta amarga con la que se elabora. Lo dice la RAE.", "fuente": "RAE · Diccionario de la lengua española" },
+    { "id": 3, "texto": "Según la casa Carpano, en 1786 inventó en Turín la fórmula: hierbas, especias y moscatel.", "fuente": "Carpano · carpano.com/en/the-history" },
+    { "id": 4, "texto": "Mandó una caja al rey, que lo adoptó en palacio.", "fuente": "Carpano · carpano.com/en/the-history" },
+    { "id": 5, "texto": "En Reus, las fábricas se multiplicaron en el siglo diecinueve y buena parte del veinte.", "fuente": "Diari de Tarragona · 23/06/2020" },
+    { "id": 6, "texto": "¿Y la hora? Reservar el rato antes de comer se volvió costumbre, y la una del mediodía es la hora del vermú.", "fuente": "El Independiente · 24/03/2024" }
+  ],
+  "cierre": "Más planes en tresycuarto · enlace en la bio"
+}

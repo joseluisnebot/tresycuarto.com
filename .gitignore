@@ -11,3 +11,11 @@ data/locales-seo.json
 tsconfig.tsbuildinfo
 __pycache__/
 *.pyc
+
+# Prototipos de vídeo (15/12/2026): pesan y llevan material con licencias propias
+output/prototipos/
+video/assets/descargas/
+video/.cache/
+video/public/audio/
+video/public/img/*.jpg
+video/public/img/grano.png

@@ -1,0 +1,23 @@
+{
+  "name": "tresycuarto-video",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Plantillas de vídeo vertical (Remotion) para las redes de tresycuarto",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "bash render.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@remotion/cli": "4.0.550",
+    "@remotion/fonts": "4.0.550",
+    "d3-geo": "3.1.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "typescript": "5.6.3"
+  }
+}
