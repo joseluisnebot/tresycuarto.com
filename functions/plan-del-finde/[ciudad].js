@@ -47,7 +47,7 @@ async function generar(context) {
     html += `<p class="sub">Todavía no hay planes confirmados para este fin de semana en ${esc(ciudad)}. Publicamos el plan en cuanto salen eventos.</p>
     <div class="vacio">Mientras tanto, mira <a href="/locales/${slug}/" style="color:#FB923C;font-weight:700">los mejores sitios de tardeo en ${esc(ciudad)}</a>.</div>`;
   } else {
-    html += `<p class="sub">${ed.total} plan${ed.total > 1 ? "es" : ""} para ${esc(rango)}${ed.total > ed.eventos.length ? ` (los ${ed.eventos.length} primeros)` : ""}, con los locales más cercanos a cada uno para tomar algo antes o después.</p>`;
+    html += `<p class="sub">${ed.total} plan${ed.total > 1 ? "es" : ""} ${esc(rango)}${ed.total > ed.eventos.length ? ` (los ${ed.eventos.length} primeros)` : ""}, con los locales más cercanos a cada uno para tomar algo antes o después.</p>`;
     for (const e of ed.eventos) {
       const cerca = ed.cercanos.get(e.id) || [];
       html += `<article class="card">

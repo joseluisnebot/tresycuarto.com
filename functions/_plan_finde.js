@@ -44,7 +44,40 @@ export function rangoTexto({ desde, hasta }) {
 
 const ESTADOS = "('aprobado','enviado')";
 
-// Ciudades con edición esta semana (≥ MIN_EVENTOS eventos reales). Solo las que tienen página.
+// El scraper recoge a veces el mismo acto de dos agendas con el nombre escrito distinto
+// («Concierto. «Recital de piano, por X»» y «Concierto: Recital de piano por X»). En una página
+// pública eso es contenido repetido: se queda uno por acto (misma fecha, misma hora o sin hora,
+// y nombres casi iguales).
+const PARADAS = new Set(["para", "por", "con", "del", "los", "las", "una", "uno", "the", "de", "la", "el", "en", "y", "a", "al"]);
+const palabras = n => new Set(String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 2 && !PARADAS.has(w)));
+function parecidos(a, b) {
+  if (!a.size || !b.size) return false;
+  let comun = 0; for (const w of a) if (b.has(w)) comun++;
+  return comun / (a.size + b.size - comun) >= 0.6 || comun / Math.min(a.size, b.size) >= 0.85;
+}
+export function sinDuplicados(eventos) {
+  const quedan = [];
+  for (const e of eventos) {
+    const w = palabras(e.nombre);
+    const repetido = quedan.some(q => q.fecha === e.fecha
+      && (!q.hora_inicio || !e.hora_inicio || q.hora_inicio === e.hora_inicio) && parecidos(q._w, w));
+    if (!repetido) quedan.push(Object.assign(e, { _w: w }));
+  }
+  return quedan;
+}
+async function eventosVentana(env, ciudad, v, limite) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, nombre, tipo, fecha, hora_inicio, direccion, descripcion, con_ninos
+       FROM eventos_geo
+      WHERE activo = 1 AND estado IN ${ESTADOS} AND ciudad = ? AND fecha BETWEEN ? AND ?
+      ORDER BY fecha, COALESCE(hora_inicio, '99:99'), nombre
+      LIMIT ?`
+  ).bind(ciudad, v.desde, v.hasta, limite).all();
+  return sinDuplicados(results);
+}
+
+// Ciudades con edición esta semana (≥ MIN_EVENTOS eventos reales, sin duplicados). Solo las que tienen página.
 export async function ciudadesConEdicion(env) {
   const v = ventanaFinde();
   const { results } = await env.DB.prepare(
@@ -52,26 +85,26 @@ export async function ciudadesConEdicion(env) {
       WHERE activo = 1 AND estado IN ${ESTADOS} AND fecha BETWEEN ? AND ?
       GROUP BY ciudad HAVING n >= ? ORDER BY n DESC`
   ).bind(v.desde, v.hasta, MIN_EVENTOS).all();
-  return {
-    ventana: v,
-    ciudades: results.filter(r => POR_NOMBRE.has(r.ciudad)).map(r => ({ ciudad: r.ciudad, slug: POR_NOMBRE.get(r.ciudad), n: r.n })),
-  };
+  const ciudades = [];
+  for (const r of results.filter(r => POR_NOMBRE.has(r.ciudad))) {
+    const vistos = await eventosVentana(env, r.ciudad, v, 60);
+    const n = r.n - (Math.min(r.n, 60) - vistos.length);   // restamos los duplicados que hemos visto
+    if (n >= MIN_EVENTOS) ciudades.push({ ciudad: r.ciudad, slug: POR_NOMBRE.get(r.ciudad), n });
+  }
+  return { ventana: v, ciudades: ciudades.sort((x, y) => y.n - x.n) };
 }
 
 // Edición de una ciudad: eventos de la ventana + locales cercanos (solo con ubicación real del
 // evento: «aleatorio» no es cercano) + nota solo si es real (regla de CLAUDE.md).
 export async function cargarEdicion(env, ciudad) {
   const v = ventanaFinde();
-  const { results: eventos } = await env.DB.prepare(
-    `SELECT id, nombre, tipo, fecha, hora_inicio, direccion, descripcion, con_ninos
-       FROM eventos_geo
-      WHERE activo = 1 AND estado IN ${ESTADOS} AND ciudad = ? AND fecha BETWEEN ? AND ?
-      ORDER BY fecha, COALESCE(hora_inicio, '99:99'), nombre
-      LIMIT ?`
-  ).bind(ciudad, v.desde, v.hasta, MAX_EVENTOS).all();
+  const vistos = await eventosVentana(env, ciudad, v, 60);
+  const eventos = vistos.slice(0, MAX_EVENTOS);
   const { results: cuenta } = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM eventos_geo WHERE activo = 1 AND estado IN ${ESTADOS} AND ciudad = ? AND fecha BETWEEN ? AND ?`
   ).bind(ciudad, v.desde, v.hasta).all();
+  const bruto = cuenta[0]?.n || 0;
+  const total = bruto - (Math.min(bruto, 60) - vistos.length);   // sin los duplicados vistos
 
   const cercanos = new Map();
   if (eventos.length) {
@@ -90,5 +123,6 @@ export async function cargarEdicion(env, ciudad) {
       if (l.length < LOCALES_POR_EVENTO) { l.push(f); cercanos.set(f.evento_id, l); }
     }
   }
-  return { ventana: v, eventos, total: cuenta[0]?.n || 0, cercanos };
+  for (const e of eventos) delete e._w;
+  return { ventana: v, eventos, total, cercanos };
 }
