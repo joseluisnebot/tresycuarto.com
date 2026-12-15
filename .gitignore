@@ -19,3 +19,4 @@ video/.cache/
 video/public/audio/
 video/public/img/*.jpg
 video/public/img/grano.png
+video/audio/
