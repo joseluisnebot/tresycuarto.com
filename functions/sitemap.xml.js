@@ -157,5 +157,5 @@ export async function onRequestHead(context) {
 }
 
 export async function onRequestGet(context) {
-  return conCache(context, 3600, generar);
+  return conCache(context, 3600, generar, "2");
 }
