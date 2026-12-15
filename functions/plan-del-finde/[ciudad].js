@@ -71,7 +71,7 @@ async function generar(context) {
 }
 
 export async function onRequestGet(context) {
-  return conCache(context, 3600, generar);
+  return conCache(context, 3600, generar, "2");
 }
 export async function onRequestHead(context) {
   const r = await onRequestGet(context);

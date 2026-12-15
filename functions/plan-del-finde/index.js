@@ -31,7 +31,7 @@ async function generar(context) {
   } });
 }
 
-export async function onRequestGet(context) { return conCache(context, 3600, generar); }
+export async function onRequestGet(context) { return conCache(context, 3600, generar, "2"); }
 export async function onRequestHead(context) {
   const r = await onRequestGet(context);
   return new Response(null, { status: r.status, headers: r.headers });

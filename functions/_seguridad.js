@@ -131,9 +131,11 @@ export async function exigirAdmin(env, request, token) {
 
 // Caché en el borde sin tener en cuenta los parámetros: "/sitemap.xml?x=123" ya no
 // fuerza otra lectura completa de `locales` en D1. Solo cachea respuestas 200.
-export async function conCache(context, ttlSeg, generar) {
+// `version`: súbela cuando cambies el código de la página; si no, la copia antigua sigue en caché
+// hasta una hora después del despliegue.
+export async function conCache(context, ttlSeg, generar, version = "") {
   const url = new URL(context.request.url);
-  const clave = new Request(`${url.origin}${url.pathname}`, { method: "GET" });
+  const clave = new Request(`${url.origin}${url.pathname}${version ? `?v=${version}` : ""}`, { method: "GET" });
   const cache = caches.default;
   const guardada = await cache.match(clave);
   if (guardada) return guardada;
