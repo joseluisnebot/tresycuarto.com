@@ -97,6 +97,7 @@ FUENTES = [
         "url": "https://www.turismocastillalamancha.es/es/agenda/",
         "ciudades": ["Cuenca", "Toledo", "Albacete", "Ciudad Real", "Guadalajara"],
         "encoding": "utf-8",
+        "retirada": "la web cambió y ya no hay una agenda cultural pública equivalente (la URL antigua da 403, también con navegador; las páginas candidatas no son una agenda de eventos). Revisado el 15/12/2026",
     },
     {
         "id": "toledo_agenda",
@@ -177,6 +178,7 @@ FUENTES = [
         "url": "https://www.barcelona.cat/barcelonacultura/es/agenda",
         "ciudades": ["Barcelona"],
         "encoding": "utf-8",
+        "retirada": "la web cambió y ya no hay una agenda cultural pública equivalente (la URL antigua da 404; las páginas candidatas no son una agenda de eventos). Revisado el 15/12/2026",
     },
     # País Vasco
     {
@@ -185,6 +187,7 @@ FUENTES = [
         "url": "https://www.bilbaoturismo.net/BilbaoTurismo/es/agenda",
         "ciudades": ["Bilbao"],
         "encoding": "utf-8",
+        "retirada": "la web cambió y ya no hay una agenda cultural pública equivalente (la URL antigua da 404; las páginas candidatas no son una agenda de eventos). Revisado el 15/12/2026",
     },
     {
         "id": "donostia_agenda",
@@ -199,6 +202,7 @@ FUENTES = [
         "url": "https://www.vitoria-gasteiz.org/we001/was/we001Action.do?idioma=es&accion=ficha&uid=u_agenda_inicio",
         "ciudades": ["Vitoria"],
         "encoding": "utf-8",
+        "retirada": "la web cambió y ya no hay una agenda cultural pública equivalente (la URL antigua da 404; las páginas candidatas no son una agenda de eventos). Revisado el 15/12/2026",
     },
     {
         "id": "barakaldo_agenda",
@@ -206,7 +210,8 @@ FUENTES = [
         "url": "https://www.barakaldo.org/portal/web/cultura",
         "ciudades": ["Barakaldo"],
         "encoding": "utf-8",
-        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real,
+        "retirada": "no se puede abrir ni desde el CT ni con el navegador real de Cloudflare (conexión reiniciada). Revisado el 15/12/2026; probar de nuevo más adelante",
     },
     # Galicia
     {
@@ -222,6 +227,7 @@ FUENTES = [
         "url": "https://www.coruna.gal/ocio/es/agenda",
         "ciudades": ["La Coruña"],
         "encoding": "utf-8",
+        "retirada": "la web cambió y ya no hay una agenda cultural pública equivalente (la URL antigua da 404; las páginas candidatas no son una agenda de eventos). Revisado el 15/12/2026",
     },
     # Aragón
     {
@@ -230,6 +236,7 @@ FUENTES = [
         "url": "https://www.turismodearagon.com/agenda-aragon/",
         "ciudades": ["Zaragoza", "Huesca", "Teruel"],
         "encoding": "utf-8",
+        "retirada": "no se puede abrir ni desde el CT ni con el navegador real de Cloudflare (certificado SSL roto y conexión reiniciada). Revisado el 15/12/2026; probar de nuevo más adelante",
     },
     {
         "id": "zaragoza_agenda",
@@ -237,6 +244,7 @@ FUENTES = [
         "url": "https://www.zaragoza.es/sede/portal/cultura/agenda",
         "ciudades": ["Zaragoza"],
         "encoding": "utf-8",
+        "retirada": "la web cambió y ya no hay una agenda cultural pública equivalente (la URL antigua da 404; las páginas candidatas no son una agenda de eventos). Revisado el 15/12/2026",
     },
     # Asturias
     {
@@ -245,7 +253,8 @@ FUENTES = [
         "url": "https://www.turismoasturias.es/descubre/cultura/agenda",
         "ciudades": ["Oviedo"],
         "encoding": "utf-8",
-        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real,
+        "retirada": "no se puede abrir ni desde el CT ni con el navegador real de Cloudflare (timeout de navegación). Revisado el 15/12/2026; probar de nuevo más adelante",
     },
     # Cantabria
     {
@@ -262,7 +271,8 @@ FUENTES = [
         "url": "https://lariojaturismo.com/comunidad/larioja/agenda",
         "ciudades": ["Logroño"],
         "encoding": "utf-8",
-        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real,
+        "retirada": "la web bloquea al scraper (403 y, con navegador real, solo 293 caracteres de una página de bloqueo). Revisado el 15/12/2026",
     },
     # Navarra
     {
@@ -304,6 +314,7 @@ FUENTES = [
         "url": "https://www.illesbalears.travel/es/agenda",
         "ciudades": ["Palma"],
         "encoding": "utf-8",
+        "retirada": "la web cambió y ya no hay una agenda cultural pública equivalente (la URL antigua da 500; las páginas candidatas no son una agenda de eventos). Revisado el 15/12/2026",
     },
     {
         "id": "palma_agenda",
@@ -379,7 +390,8 @@ FUENTES = [
         "url": "https://www.torrevieja.es/es/agenda",
         "ciudades": ["Torrevieja"],
         "encoding": "utf-8",
-        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real
+        "navegador": True,   # 14/12/2026: no responde o da 403 al scraper normal; se prueba con navegador real,
+        "retirada": "no se puede abrir ni desde el CT ni con el navegador real de Cloudflare (timeout de navegación). Revisado el 15/12/2026; probar de nuevo más adelante",
     },
 ]
 
